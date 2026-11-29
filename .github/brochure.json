@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "kind": "app",
+  "tagline": "Enter your details once. Let it find and rank the jobs.",
+  "summary": "JobHunt is a Windows desktop app that holds your job-application profile once, searches LinkedIn for you at a human pace in your own signed-in browser, and scores every job against your profile with a 0 to 100 fit score you can inspect.",
+  "pitchTitle": "A job search that does the scrolling for you",
+  "pitch": [
+    "Job hunting means typing the same history into form after form and scrolling the same search results every morning. JobHunt keeps one complete applicant profile, runs the searches you define, and hands you a ranked list of the jobs that actually fit.",
+    "The left panel holds your profile, job requirements, best fits, applications and settings. The right pane is LinkedIn itself, signed in as you in JobHunt's own browser profile. While you do something else, JobHunt walks every search term page by page at a human pace, reads each job's details, skips anything you have applied to or dismissed, and stops at once on any verification challenge.",
+    "Every job gets a score you can trust because you can see how it was reached: hard pass-or-fail filters, each with a stated reason, then a weighted 0 to 100 score across skills, title, salary, workplace, employment type and freshness. The weights are yours to adjust, and a detail the posting leaves out never fails a filter.",
+    "Your data stays yours: one local SQLite file, JSON import and export, and API keys that live in MindAttic Vault on your own computer, never in the database."
+  ],
+  "audience": [
+    { "title": "Active job seekers", "text": "Stop re-scrolling the same results: define your searches once and get a ranked shortlist." },
+    { "title": "Households searching together", "text": "Keep several applicants apart, each with their own profile and their own LinkedIn sign-in." },
+    { "title": "People who want to see the reasoning", "text": "Every ranking comes with a per-criterion breakdown and the reason behind every filter." }
+  ],
+  "features": [
+    { "title": "One complete applicant profile", "text": "Contact details, work authorization, compensation, preferences, history, education, skills, certifications, languages, projects, references and a screening-answer bank, importable as `.jobhunt-profile.json`." },
+    { "title": "Hunting at a human pace", "text": "`HuntRunner` runs every search term page by page, reads each job's details pane, de-duplicates across terms and re-reads details only after three days." },
+    { "title": "An inspectable fit score", "text": "Hard filters with stated reasons, then a weighted 0 to 100 score with adjustable weights; unstated fields earn half credit instead of failing." },
+    { "title": "Live search preview", "text": "The Job Requirements tab shows the exact LinkedIn searches it will run, with a button to save and open them on LinkedIn." },
+    { "title": "Multiple applicants", "text": "Each applicant has their own board session; passwords are DPAPI-encrypted in MindAttic Vault and auto sign-in stops at any verification challenge." },
+    { "title": "Safe by default", "text": "Hunting stops immediately on a challenge or sign-out, and never touches jobs you applied to or dismissed." },
+    { "title": "Bring your own AI key", "text": "Claude, OpenAI, Gemini or Kimi: the provider you choose runs first and the others are fallbacks." },
+    { "title": "Backup and restore", "text": "Export and import everything JobHunt holds as one `.jobhunt-backup.json`; API keys are never exported." },
+    { "title": "Built for accessibility", "text": "Targets WCAG 2.2 AA, checked against the real app with axe-core, focus, reflow and text-spacing tests in both themes." }
+  ],
+  "stepsTitle": "From profile to shortlist",
+  "steps": [
+    { "title": "Add your key", "text": "Pick an AI provider in Settings and paste your own key; it is stored in MindAttic Vault on this computer." },
+    { "title": "Fill in your profile", "text": "Enter your details once, or import a saved profile file." },
+    { "title": "Sign in and set your searches", "text": "Sign in to LinkedIn in the right-hand pane and describe the jobs you want." },
+    { "title": "Hunt and review", "text": "Let JobHunt walk the results, then open Best Fits to see every job ranked with its score breakdown." }
+  ],
+  "quickstart": {
+    "title": "Build and launch",
+    "text": "Needs Windows, the .NET 10 SDK and the WebView2 runtime.",
+    "lang": "powershell",
+    "code": "git clone https://github.com/mindattic/JobHunt.git\ncd JobHunt\n.\\run.ps1 -Redeploy -RunRelease"
+  },
+  "stack": ["C#", ".NET 10", "WPF", "WebView2", "SQLite", "EF Core"],
+  "ecosystem": {
+    "text": [
+      "JobHunt drives LinkedIn through the shared Auto.WebNav browser-automation layer, reaches LLM providers through MindAttic.Legion, and keeps its settings and keys in MindAttic.Vault.",
+      "Tailored résumés and cover letters, reading each job with an LLM, and one-click applying are on the roadmap, not in today's build."
+    ],
+    "related": [
+      { "name": "Auto.WebNav", "text": "The browser-automation layer JobHunt is built on" },
+      { "name": "MindAttic.Legion", "text": "Multi-provider LLM access" },
+      { "name": "MindAttic.Vault", "text": "Settings and API keys, kept on your own computer" },
+      { "name": "Automata", "text": "General record-and-replay browser automation" }
+    ]
+  },
+  "status": {
+    "stage": "Active development",
+    "headline": "Hunting and ranking work; hardening for 1.0",
+    "text": "The foundation, the applicant and requirements screens and the search engine are built and proven, including an end-to-end hunt against a LinkedIn stand-in. Version 1.0 adds tests guarding the live scrape and the salary arithmetic, logging through MindAttic.Log and a single standard deploy. Applying and document generation come in the next charter.",
+    "milestone": "Hunt and rank: a trustworthy LinkedIn hunt with fit-scored Best Fits."
+  },
+  "callToAction": "Let the search come to you"
+}
