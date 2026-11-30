@@ -24,6 +24,12 @@ JobHunt is a Windows desktop app (WPF + WebView2). The left panel holds your pro
 
 Status: the foundation, the applicant and requirements UI, and most of the search engine are done and tested. Reading each job with an LLM, generating documents and applying are the next milestones. See [docs/PLAN.md](PLAN.md) for the milestone list and what is proven.
 
+## Scope
+
+[SPEC.md](SPEC.md) is the complete product: every epic, feature and story, built or not, and what is never in it.
+[RELEASE.md](RELEASE.md) is the current finish line (MS-63, hunt and rank), followed by MS-153 "JobHunt 2.0:
+understand and tailor" and MS-156 "JobHunt 3.0: apply and track", the finished product.
+
 ## Why
 
 - Type your work history, skills, preferences and screening answers once, not once per application.

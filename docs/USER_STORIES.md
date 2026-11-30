@@ -34,7 +34,7 @@ _Nothing recorded yet._
 | JH-T11 | 2026-10-16 | chore | closed | Bug hunt: run an exhaustive /bughunt over the whole repo and fix every real bug found (each fix under its own fix ticket), then hunt again; close this only when a full pass finds nothing | fb43a3a0dd6cf34c01823f99e7af490de3d1a823 |
 | JH-T12 | 2026-10-16 | chore | wont-do | Run the full unit test suite and fix every failure (each under its own fix ticket) until it passes; put the passing run in --ref. No test project: close this wont-do saying so | portfolio reset: generic test-run sweep |
 | JH-T13 | 2026-10-16 | chore | wont-do | Clean up code and docs: remove dead code, stale comments and outdated or duplicated docs, and simplify where behaviour doesn't change (/simplify); tests stay green | portfolio reset: generic cleanup sweep |
-| JH-T14 | 2026-10-16 | docs | open | Bring README.md up to date with the code and the hunt-and-rank milestone (docs/RELEASE.md): what it is, setup, usage, current state, roadmap pointing at the next charter; follow codex-standard/README-STYLE.md | user request 2026-10-16: approved repo sweep |
+| JH-T14 | 2026-10-16 | docs | open | Bring docs/overview.md up to date with the code and the hunt-and-rank milestone: what it is, setup, usage, current state, and the release sequence in docs/SPEC.md (README.md is now a generated wiki pointer, JH-T53) | user request 2026-10-16: approved repo sweep |
 | JH-T15 | 2026-10-16 | feature | closed | Log to MindAttic.Log (3.0.0): every app/CLI entry point writes to the standalone MindAttic.Log.db Vault assigns this app (VaultPaths.LoggingDbPath, MindAttic.Vault 6.0.0) through Serilog's WriteToMindAtticLog, tagged with its Component; log startup, user actions that change data, failures and unhandled exceptions (UI thread, AppDomain, unobserved tasks); tests point the log at a temp file. Pattern: MindAttic.Workflow WorkflowLog (M.FLOW-T92), MindAttic.Orchestrator OrchestratorLog | portfolio reset: container; children JH-T33..T35 re-parented under JH-T49 |
 | JH-T16 | 2026-10-16 | docs | closed | Update USER_STORIES.md | — |
 | JH-T17 | 2026-10-19 | chore | wont-do | Convert tracked source files to LF line endings via .gitattributes, per HOUSE-LAW-13 (low priority) | — |
@@ -64,11 +64,56 @@ _Nothing recorded yet._
 | JH-T41 | 2026-11-26 | fix | closed | LinkedIn scripts match challenge/login words anywhere in the URL, so a job slug like /jobs/view/login-engineer-123 reads as signed out or a challenge | fb43a3a |
 | JH-T42 | 2026-11-26 | feature | closed | JobHunt: adopt (or confirm) the shared run menu over deploy-lib.ps1, run Redeploy, and confirm its exe lands and starts at R:\MindAttic\Apps\JobHunt\Debug and \Release; repoint anything in the repo still naming an old deploy path. Outcome: both builds exist under R: and launch | already done: b96691c (MAT-T309) run menu; JobHunt.App.exe in R:\MindAttic\Apps\JobHunt\Debug and \Release |
 | JH-T43 | 2026-11-26 | chore | open | Delete the old C:\Apps\JobHunt deploy now that R:\MindAttic\Apps\JobHunt runs from both Debug and Release. Outcome: the folder is gone | — |
-| JH-T44 | 2026-11-27 | chore | open | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: JobHunt, JoyceFit, ProcessLogger, Unstuck, RusNet | — |
+| JH-T44 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: JobHunt, JoyceFit, ProcessLogger, Unstuck, RusNet | JobHunt 1f08e4e, JoyceFit 4eac5bc, ProcessLogger 838c8f0, Unstuck 9ea09e5, RusNet 5ebbe8e |
 | JH-T45 | 2026-11-27 | feature | open | The live LinkedIn scrape and the fit score's salary arithmetic are guarded by tests | — |
 | JH-T46 | 2026-11-27 | feature | open | JobHunt logs to MindAttic.Log, deploys only from R:, and its README states the truth | — |
 | JH-T47 | 2026-11-27 | feature | open | NUnit coverage of LinkedInSearcher results and listing flows with a fake browser surface | — |
 | JH-T48 | 2026-11-27 | feature | open | NUnit coverage of JobPosting.AnnualizedSalary, which the fit score salary floor depends on | — |
 | JH-T49 | 2026-11-27 | feature | open | Every JobHunt entry point logs to its MindAttic.Log database instead of the Serilog daily file | — |
-| JH-T50 | 2026-11-27 | feature | open | README matches the code and the hunt-and-rank milestone | — |
+| JH-T50 | 2026-11-27 | feature | open | docs/overview.md is current (the README is a generated pointer) | — |
 | JH-T51 | 2026-11-27 | feature | open | JobHunt runs only from R:\MindAttic\Apps\JobHunt; the old C: deploy is removed | — |
+| JH-T52 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | 675ecf6 |
+| JH-T53 | 2026-11-29 | chore | closed | README.md becomes the standard short pointer to the repo's MindAttic docs wiki page; its full content moves to docs/overview.md, the wiki front page (MAT-T355) | — |
+| JH-T54 | 2026-11-30 | feature | closed | Several applicants, each with a full profile, requirements and board sign-in | built: PLAN.md milestones 1, 1b, 2 |
+| JH-T55 | 2026-11-30 | feature | closed | Profile once, per-applicant sessions, import/export, backup | built: PLAN.md 1b |
+| JH-T56 | 2026-11-30 | feature | closed | As a household, I keep several applicants apart, each with their own profile and LinkedIn sign-in | built: PLAN.md 1b, 51 unit tests |
+| JH-T57 | 2026-11-30 | feature | closed | As an applicant, I fill every profile section and screening answer once and export or import it as JSON | built: PLAN.md 1, 1b |
+| JH-T58 | 2026-11-30 | feature | closed | As an applicant, I back up and restore the whole database | built: PLAN.md 1b |
+| JH-T59 | 2026-11-30 | feature | closed | Search terms, filters and weights with a live preview | built: PLAN.md 1b |
+| JH-T60 | 2026-11-30 | feature | closed | As an applicant, I set terms, filters and weights and see the LinkedIn searches they will run | built: Job Requirements tab |
+| JH-T61 | 2026-11-30 | feature | closed | A human-paced LinkedIn hunt that fills a scored Best Fits list | built: PLAN.md milestone 3 (live run pending under MS-63) |
+| JH-T62 | 2026-11-30 | feature | closed | Every term page by page at a human pace, stopping at any challenge | built: Hunting/HuntRunner |
+| JH-T63 | 2026-11-30 | feature | closed | As an applicant, the hunt walks every search at a human pace, reads each job and de-duplicates across terms | built: HuntRunner, verify-hunt.mjs |
+| JH-T64 | 2026-11-30 | feature | closed | As an applicant, the hunt stops at once on any CAPTCHA, checkpoint or sign-out and never touches applied or dismissed jobs | built: fb43a3a JH-T41, 3f758ea JH-T38 |
+| JH-T65 | 2026-11-30 | feature | closed | As an applicant, I can run the same hunt on Indeed as a pilot board | built: JH-T27..T29, 0566331 JH-T39 |
+| JH-T66 | 2026-11-30 | feature | closed | Hard filters with reasons, then a 0-100 weighted score | built: Scoring/FitScorer |
+| JH-T67 | 2026-11-30 | feature | closed | As an applicant, Best Fits ranks each job by a 0-100 score and shows which filter or weight placed it there | built: FitScorer |
+| JH-T68 | 2026-11-30 | feature | closed | Vault settings, BYOK keys, run menu and R: deploy | built: 24f105e JH-T22, b96691c MAT-T309 |
+| JH-T69 | 2026-11-30 | feature | closed | Vault-backed preferences and keys; shared run menu | built |
+| JH-T70 | 2026-11-30 | feature | closed | As the owner, JobHunt preferences and LLM keys live in MindAttic Vault and apply live | built: 24f105e JH-T22 |
+| JH-T71 | 2026-11-30 | feature | open | One LLM call per job turns the listing into facts | — |
+| JH-T72 | 2026-11-30 | feature | open | Plain description, type, duration, terms, salary and matched requirements with evidence | — |
+| JH-T73 | 2026-11-30 | feature | open | As an applicant, every hunted job is read once into plain facts and requirements matched to my profile with evidence | — |
+| JH-T74 | 2026-11-30 | feature | open | As an applicant, filters and the fit score use the read facts, and code does the arithmetic | — |
+| JH-T75 | 2026-11-30 | feature | open | Paste an existing resume to prefill the profile | — |
+| JH-T76 | 2026-11-30 | feature | open | As a new applicant, I paste my resume and review a prefilled profile before it is saved | — |
+| JH-T77 | 2026-11-30 | feature | open | A resume and cover letter per job that only use profile facts | — |
+| JH-T78 | 2026-11-30 | feature | open | DOCX generation per RESUME_GUIDE, validator, edit detection | — |
+| JH-T79 | 2026-11-30 | feature | open | As an applicant, I get a DOCX resume and cover letter per job following RESUME_GUIDE | — |
+| JH-T80 | 2026-11-30 | feature | open | As an applicant, a validator rejects any document that states a fact my profile does not hold | — |
+| JH-T81 | 2026-11-30 | feature | open | As an applicant, a document I edited by hand is detected and never overwritten | — |
+| JH-T82 | 2026-11-30 | feature | open | Fit and finish, docs current, owner sign-off | — |
+| JH-T83 | 2026-11-30 | feature | open | As the owner, I hunt, read and tailor for one live job end to end and approve 2.0; docs/overview.md and PLAN.md match | — |
+| JH-T84 | 2026-11-30 | feature | open | Apply (N) through Easy Apply, safely | — |
+| JH-T85 | 2026-11-30 | feature | open | Pre-flight question scan, the state machine, the queue and the daily cap | — |
+| JH-T86 | 2026-11-30 | feature | open | As an applicant, before applying I see which screening questions need me, in one panel | — |
+| JH-T87 | 2026-11-30 | feature | open | As an applicant, Apply (N) fills each Easy Apply form and, in dry run, stops before Submit | — |
+| JH-T88 | 2026-11-30 | feature | open | As an applicant, a queue applies at most my daily cap and shows what is waiting | — |
+| JH-T89 | 2026-11-30 | feature | open | Status back from LinkedIn, outcomes, scheduled hunts, CSV | — |
+| JH-T90 | 2026-11-30 | feature | open | Read status back and record outcomes | — |
+| JH-T91 | 2026-11-30 | feature | open | As an applicant, JobHunt reads each application status from LinkedIn's Applied page | — |
+| JH-T92 | 2026-11-30 | feature | open | As an applicant, I set outcomes by hand and export every application to CSV | — |
+| JH-T93 | 2026-11-30 | feature | open | A daily hunt without opening the app | — |
+| JH-T94 | 2026-11-30 | feature | open | As an applicant, a scheduled hunt runs daily and Best Fits is ready when I open the app | — |
+| JH-T95 | 2026-11-30 | feature | open | Fit and finish, docs current, owner sign-off | — |
+| JH-T96 | 2026-11-30 | feature | open | As the owner, I run a scheduled hunt, apply in dry run and then for real once, and approve 3.0 | — |

@@ -32,11 +32,11 @@ the applicant's own signed-in browser, and ranks every job with an inspectable 0
 | 800 | JH-T46 Operations | Logs in MindAttic.Log, one deploy on R:, README true | JH-T49 MindAttic.Log logging (890), JH-T51 R:-only deploy (880), JH-T50 README current (870) |
 
 ## 5. Out of scope (not before this milestone)
-- PLAN.md milestones 4–7: LLM job understanding, résumé/cover-letter generation, Apply (N) / Easy Apply, status
-  tracking and scheduled hunts — the next charter.
-- Paste-a-résumé prefill (milestone 2 leftover) — needs the LLM work above.
-- Indeed beyond its current pilot (JH-T5 tests) — LinkedIn is the primary board.
-- Generic sweeps: full test runs, /simplify cleanups, exhaustive bughunts.
+- PLAN.md milestones 4–7 and the paste-a-résumé prefill: planned, not dropped. They are the next two milestones
+  in [SPEC.md](SPEC.md) §7 (JobHunt 2.0 "understand and tailor", JobHunt 3.0 "apply and track"), approved and
+  queued after this one.
+- Permanent rejections (more boards beyond LinkedIn and the Indeed pilot, generic sweeps) are on the
+  **Never in the product** list in SPEC.md.
 
 ## 6. Current verified state
 - Foundation, applicants/requirements UI and search engine proven by unit tests, page-script checks and an
@@ -48,3 +48,6 @@ the applicant's own signed-in browser, and ranks every job with an inspectable 0
 ## 7. Decision record
 - 2026-11-27 — charter drafted from README/PLAN.md/code/tickets; Legion vote: Approve, unanimous among voters that answered (plurality quorum reached), no dissent (7 of 9 voters answered; deepseek had no key).
 - Triage: 16 open (job ticket JH-T44 excluded) → done 1 (JH-T42), duplicate 1 (JH-T8), wont-do 6, container closed 1 (JH-T15), kept 7, new 0.
+- 2026-11-30 — MAT-T360 consolidation: 14 open → done 0, superseded 0, wont-do 0, kept 14 (JH-T14 and JH-T50 now
+  target docs/overview.md, since README.md is a generated pointer; `C:\Apps\JobHunt` still exists, so JH-T43
+  stays); spec: built 9, active 14, next milestones 14 stories (JobHunt 2.0, JobHunt 3.0).
