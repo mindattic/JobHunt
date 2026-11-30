@@ -28,8 +28,8 @@ the applicant's own signed-in browser, and ranks every job with an inspectable 0
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | JH-T45 Hunt reliability | The live scrape and the score are guarded by tests | JH-T47 LinkedIn searcher tests (990), JH-T48 Salary arithmetic tests (980) |
-| 800 | JH-T46 Operations | Logs in MindAttic.Log, one deploy on R:, README true | JH-T49 MindAttic.Log logging (890), JH-T51 R:-only deploy (880), JH-T50 README current (870) |
+| 900 | JH-T45 Proven hunt | The live scrape and the score are guarded by tests | JH-T47 LinkedIn search proven (990), JH-T48 Salary maths proven (980) |
+| 800 | JH-T46 Runs like every MindAttic app | Logs in MindAttic.Log, one deploy on R:, README true | JH-T49 MindAttic.Log logging (890), JH-T51 Installed like every app (880), JH-T50 Docs describe the app (870) |
 
 ## 5. Out of scope (not before this milestone)
 - PLAN.md milestones 4–7 and the paste-a-résumé prefill: planned, not dropped. They are the next two milestones
@@ -51,3 +51,4 @@ the applicant's own signed-in browser, and ranks every job with an inspectable 0
 - 2026-11-30 — MAT-T360 consolidation: 14 open → done 0, superseded 0, wont-do 0, kept 14 (JH-T14 and JH-T50 now
   target docs/overview.md, since README.md is a generated pointer; `C:\Apps\JobHunt` still exists, so JH-T43
   stays); spec: built 9, active 14, next milestones 14 stories (JobHunt 2.0, JobHunt 3.0).
+- 2026-11-30 — MAT-T462 source-to-sea pass (MAT-T469): epics and features renamed to outcomes and capabilities; see SPEC.md section 8.

@@ -10,6 +10,8 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+**Place in the ecosystem:** a product (Apps) in the MindAttic ecosystem. It owns no platform concern: browser automation through Auto.WebNav, LLM reading through MindAttic.Legion, documents through MindAttic.Export, the daily hunt through MindAttic.Scheduler.
+
 JobHunt is a Windows desktop app (WPF + WebView2) for one household's job search. An applicant fills in their profile
 once; JobHunt hunts LinkedIn at a human pace in the applicant's own signed-in browser, ranks every job with an
 inspectable 0–100 fit score, reads each job with an LLM, writes a tailored résumé and cover letter that only use the
@@ -64,15 +66,15 @@ story is approved and prioritised in build order; the planner splits a story int
 #### F3.1 Settings and deploy — JH-T69 — built
 - **S3.1.1 Settings in the Vault** — JH-T70 — built (24f105e JH-T22, run menu b96691c).
 
-### E4. Hunt reliability — JH-T45 — MS-63 (active)
-- **F4.1 LinkedIn searcher tests** — JH-T47 — task JH-T4. Given a fake browser surface, then every results and
+### E4. Proven hunt — JH-T45 — MS-63 (active)
+- **F4.1 LinkedIn search proven** — JH-T47 — task JH-T4. Given a fake browser surface, then every results and
   listing state is covered.
-- **F4.2 Salary arithmetic tests** — JH-T48 — task JH-T7.
+- **F4.2 Salary maths proven** — JH-T48 — task JH-T7.
 
-### E5. Operations — JH-T46 — MS-63 (active)
+### E5. Runs like every MindAttic app — JH-T46 — MS-63 (active)
 - **F5.1 MindAttic.Log logging** — JH-T49 — tasks JH-T33, JH-T34, JH-T35.
-- **F5.2 R:-only deploy** — JH-T51 — tasks JH-T43 (delete `C:\Apps\JobHunt`).
-- **F5.3 docs/overview.md current** — JH-T50 — task JH-T14.
+- **F5.2 Installed like every app** — JH-T51 — tasks JH-T43 (delete `C:\Apps\JobHunt`).
+- **F5.3 Docs describe the app** — JH-T50 — task JH-T14.
 - Milestone sign-off: the owner runs one live, signed-in LinkedIn hunt and Best Fits fills.
 
 ### E6. Job understanding — JH-T71 — MS-153
@@ -112,6 +114,7 @@ story is approved and prioritised in build order; the planner splits a story int
 - Keys and passwords in MindAttic Vault, never in the database or an export (JH-LAW-5); data stays local.
 
 ## 6. Interfaces and dependencies
+- **Platform owners ([docs/ECOSYSTEM.md](../../docs/ECOSYSTEM.md)):** browser automation — Auto.WebNav; LLM calls — MindAttic.Legion; credentials and settings — MindAttic.Vault; documents — MindAttic.Export; scheduled jobs — MindAttic.Scheduler; logging — MindAttic.Log; UI controls — MindAttic.Components; shipping — the shared run menu.
 - AutoWebNav packages for browser automation (never Automata); MindAttic.Vault for settings and keys;
   MindAttic.Legion for LLM routing; MindAttic.Log (MS-63).
 - LinkedIn (primary) and Indeed (pilot) through the applicant's own browser session.
@@ -125,3 +128,4 @@ story is approved and prioritised in build order; the planner splits a story int
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, PLAN, RESUME_GUIDE, the code and the ticket history; PLAN.md milestones 4–7 became MS-153 and MS-156 | MAT-T392 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 6 renamed; "Operations" bucket reframed as the outcome "Runs like every MindAttic app"; job reading re-pointed to Legion, documents to MindAttic.Export, the daily hunt to MindAttic.Scheduler, Easy Apply to Auto.WebNav; MS-153 epics require E4 (JH-T45), MS-156 epics require the 2.0 sign-off (JH-T83) | MAT-T469 |
