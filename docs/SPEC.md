@@ -128,4 +128,4 @@ story is approved and prioritised in build order; the planner splits a story int
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, PLAN, RESUME_GUIDE, the code and the ticket history; PLAN.md milestones 4–7 became MS-153 and MS-156 | MAT-T392 |
-| 2026-11-30 | MAT-T462 source-to-sea pass: 6 renamed; "Operations" bucket reframed as the outcome "Runs like every MindAttic app"; job reading re-pointed to Legion, documents to MindAttic.Export, the daily hunt to MindAttic.Scheduler, Easy Apply to Auto.WebNav; MS-153 epics require E4 (JH-T45), MS-156 epics require the 2.0 sign-off (JH-T83) | MAT-T469 |
+| 2026-11-30 | MAT-T462 single-source pass: 6 renamed; "Operations" bucket reframed as the outcome "Runs like every MindAttic app"; job reading re-pointed to Legion, documents to MindAttic.Export, the daily hunt to MindAttic.Scheduler, Easy Apply to Auto.WebNav; MS-153 epics require E4 (JH-T45), MS-156 epics require the 2.0 sign-off (JH-T83) | MAT-T469 |
