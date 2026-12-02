@@ -14,10 +14,16 @@
     <PackageReference Include="NUnit" Version="4.3.2" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="MindAttic.Log" Version="3.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\JobHunt.Core\JobHunt.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The app's logging setup, compiled in here so AppLoggingTests run it without the WPF app. -->
+    <Compile Include="..\JobHunt.App\AppLogging.cs" Link="AppLogging.cs" />
   </ItemGroup>
 
   <ItemGroup>
