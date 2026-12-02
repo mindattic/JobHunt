@@ -162,7 +162,9 @@ public class LampSettingsTests
         using var store = Store();
         _ = store.Current;
         var seen = new TaskCompletionSource<AppSettings>();
-        store.Changed += s => seen.TrySetResult(s);
+        // A spurious FileSystemWatcher event (e.g. the file's own creation, noticed late under load)
+        // can fire Changed before the real update lands; wait for the settings we actually asked for.
+        store.Changed += s => { if (!s.DryRun) seen.TrySetResult(s); };
         store.Watch();
         Vault().Update(v => v.DryRun = false);
         var s = await seen.Task.WaitAsync(TimeSpan.FromSeconds(5));
