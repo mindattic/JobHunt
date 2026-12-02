@@ -22,13 +22,35 @@ JobHunt is a Windows desktop app (WPF + WebView2). The left panel holds your pro
  └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Status: the foundation, the applicant and requirements UI, and most of the search engine are done and tested. Reading each job with an LLM, generating documents and applying are the next milestones. See [docs/PLAN.md](PLAN.md) for the milestone list and what is proven.
+## Current state
 
-## Scope
+Applicants, profiles, job requirements, the hunt and the fit score are built and tested. The current
+milestone, **MS-63 "Hunt and rank"**, has two things left before it ships:
 
-[SPEC.md](SPEC.md) is the complete product: every epic, feature and story, built or not, and what is never in it.
-[RELEASE.md](RELEASE.md) is the current finish line (MS-63, hunt and rank), followed by MS-153 "JobHunt 2.0:
-understand and tailor" and MS-156 "JobHunt 3.0: apply and track", the finished product.
+- **Proven hunt** — the live LinkedIn search and the fit score's salary maths proven by offline tests
+  (a live, signed-in LinkedIn run is the one thing offline tests can't prove).
+- **Runs like every MindAttic app** — logging through MindAttic.Log instead of Serilog, installed only
+  from the shared run menu with no stray install left behind, and these docs kept true.
+
+Milestone sign-off: the owner runs one live, signed-in LinkedIn hunt and Best Fits fills with scored jobs.
+
+Reading each job with an LLM, generating documents and applying come after this milestone; see Release
+sequence below and [docs/PLAN.md](PLAN.md) for the fuller milestone history and what each has proven.
+
+## Release sequence
+
+[SPEC.md](SPEC.md) is the complete product: every epic, feature and story, built or not, and what is never
+in it. [RELEASE.md](RELEASE.md) is the current charter — the one finish line this repo is working toward.
+The finish line comes in three milestones:
+
+1. **MS-63 "Hunt and rank"** (active) — see Current state above.
+2. **MS-153 "JobHunt 2.0: understand and tailor"** — one LLM call per job (plain-English description,
+   employment type, duration, terms, salary and requirements matched to profile facts with evidence),
+   résumé prefill from a pasted résumé, and tailored résumé/cover-letter documents with a validator that
+   rejects invented facts.
+3. **MS-156 "JobHunt 3.0: apply and track"** — **Apply (N)** through Easy Apply with dry run and a daily
+   cap, application status tracked back from LinkedIn, scheduled daily hunts and CSV export. The finished
+   product.
 
 ## Why
 
