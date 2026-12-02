@@ -374,6 +374,7 @@ public partial class MainWindow : Window
                     if (Hunting) { await ToastAsync("Stop the hunt before restoring an applicant.", error: true); break; }
                     var restored = msg!["id"]!.GetValue<int>();
                     await profiles.RestoreAsync(restored);
+                    log.LogInformation("Applicant {User} restored", restored);
                     if (ActiveUserId is null) { SetActiveUser(restored); await PushEverythingForActiveUserAsync(); }
                     else await PushUsersAsync();
                     await ToastAsync("Applicant restored.");
@@ -384,7 +385,12 @@ public partial class MainWindow : Window
                     await ToastAsync("Password saved, encrypted to your Windows account.");
                     break;
                 case "forgetBoardPassword":
-                    if (ActiveUserId is { } forgetFor) passwords.Clear(forgetFor, msg!["boardId"]!.GetValue<string>());
+                    if (ActiveUserId is { } forgetFor)
+                    {
+                        var forgetBoardId = msg!["boardId"]!.GetValue<string>();
+                        passwords.Clear(forgetFor, forgetBoardId);
+                        log.LogInformation("Forgot the {Board} password for user {User}", forgetBoardId, forgetFor);
+                    }
                     await PushProfileAsync();
                     await ToastAsync("Password forgotten.");
                     break;
@@ -431,7 +437,9 @@ public partial class MainWindow : Window
                     // A selection made while another applicant was showing is not this applicant's.
                     if (msg!["userId"]?.GetValue<int>() is { } madeFor && madeFor != selectFor) break;
                     var ids = msg["jobIds"]!.AsArray().Select(n => n!.GetValue<int>()).ToList();
-                    SetSelectedCount(await jobs.SetSelectedAsync(selectFor, ids));
+                    var selected = await jobs.SetSelectedAsync(selectFor, ids);
+                    log.LogInformation("User {User} has {Count} job(s) selected to apply to", selectFor, selected);
+                    SetSelectedCount(selected);
                     break;
                 case "openDocument":
                     OpenDocument(msg!["path"]!.GetValue<string>());
@@ -609,6 +617,8 @@ public partial class MainWindow : Window
             return;
         }
         var saved = await profiles.SaveAsync(incoming);
+        if (isNew) log.LogInformation("Applicant {User} added", saved.Id);
+        else log.LogInformation("Applicant {User} saved", saved.Id);
         if (isNew) SetActiveUser(saved.Id);
         await ToastAsync(isNew ? $"Applicant {saved.DisplayName} added." : "Applicant saved.");
         if (isNew) await PushEverythingForActiveUserAsync();
@@ -630,6 +640,7 @@ public partial class MainWindow : Window
         if (confirm != MessageBoxResult.OK) return;
 
         await profiles.DeleteAsync(id);
+        log.LogInformation("Applicant {User} deleted", id);
         if (ActiveUserId == id) SetActiveUser((await profiles.ListAsync()).FirstOrDefault()?.Id);
         await PushEverythingForActiveUserAsync();
         await ToastAsync($"{user.DisplayName} deleted. Restore them from Settings if you need to.");
@@ -664,6 +675,7 @@ public partial class MainWindow : Window
         search.UserProfileId = userId;
         search.SearchTerms = search.SearchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().ToList();
         var saved = await searches.SaveAsync(search);
+        log.LogInformation("Job requirements saved for user {User}: {Terms}", userId, string.Join(", ", saved.SearchTerms));
         await PostAsync(new { type = "search", search = saved, preview = PreviewUrls(saved) });
 
         if (preview && Hunting)
@@ -864,6 +876,7 @@ public partial class MainWindow : Window
         }
         if (signIn.Status is not (SignInStatus.AlreadySignedIn or SignInStatus.SignedIn))
         {
+            log.LogWarning("Hunt for user {User} not started: {Board} sign-in {Status} ({Message})", userId, board.DisplayName, signIn.Status, signIn.Message);
             await ToastAsync(signIn.Status == SignInStatus.NoCredentials
                 ? $"Sign in to {board.DisplayName} in the pane on the right (Google, Apple or email all work), then hunt again."
                 : signIn.Message, error: true);
