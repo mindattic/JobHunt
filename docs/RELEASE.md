@@ -14,7 +14,7 @@ the applicant's own signed-in browser, and ranks every job with an inspectable 0
 
 ## 2. The milestone: JobHunt 1.0, hunt and rank {#milestone}
 - **Milestone:** MS-63, "Hunt and rank: a trustworthy LinkedIn hunt with fit-scored Best Fits"
-- **Published means:** internal tool on `R:\MindAttic\Apps\JobHunt\{Debug,Release}` via `run.ps1`.
+- **Published means:** internal tool on `<Release folder>\JobHunt` via `run.ps1`.
 - **The natural stopping point:** PLAN.md milestones 0–3 (foundation, applicants and requirements, profile,
   search engine) are complete and proven against live LinkedIn, the scrape and the salary arithmetic are guarded
   by tests, and the app logs to MindAttic.Log like the rest of the portfolio. That is a whole, useful tool: it
@@ -22,7 +22,7 @@ the applicant's own signed-in browser, and ranks every job with an inspectable 0
 
 ## 3. Done when (acceptance checks)
 1. build — `JobHunt.slnx` builds clean on main.
-2. exists — `R:\MindAttic\Apps\JobHunt\Release\JobHunt.App.exe`, and `C:\Apps\JobHunt` does not exist.
+2. exists — `<Release folder>\JobHunt\JobHunt.App.exe`, and `C:\Apps\JobHunt` does not exist.
 3. signoff — the owner runs one live, signed-in LinkedIn hunt and Best Fits fills with scored jobs.
 
 ## 4. Epics, in priority order

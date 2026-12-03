@@ -61,7 +61,7 @@ Inherits `MindAttic.HouseRules.md` by reference.
 
 ## 6. Verified state {#JH-§6}
 PLAN.md milestones 0–3 proven by unit tests, page-script checks and an end-to-end hunt against a LinkedIn
-stand-in; a live signed-in LinkedIn hunt is the remaining proof. Deployed to `R:\MindAttic\Apps\JobHunt`
+stand-in; a live signed-in LinkedIn hunt is the remaining proof. Deployed to `<Release folder>\JobHunt`
 (b96691c).
 
 ## 7. Active frontier {#JH-§7}

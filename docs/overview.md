@@ -92,7 +92,7 @@ cd JobHunt
 .\run.ps1 -Redeploy -RunRelease
 ```
 
-`run.ps1` and `run.bat` are the MindAttic standard run menu: **1) Redeploy** builds Debug and Release into `R:\MindAttic\Apps\JobHunt\Debug` and `\Release` (stopping a JobHunt that runs from there), **2) Run Debug** starts the Debug copy, and **3) Run Release** starts the installed Release copy without building. Picks combine: `13` (or `-Redeploy -RunRelease`, as above) is Deploy & Run. A double-click on `run.bat` opens the menu, and `-DryRun` prints what would be built and launched. Each Release redeploy refreshes JobHunt's MindAttic Vault settings manifest. Your data under `%LocalAppData%\MindAttic\JobHunt\` and your documents are never touched by a redeploy.
+`run.ps1` and `run.bat` are the MindAttic standard run menu: **1) Redeploy** builds Release and deploys it to `<Release folder>\JobHunt` (`R:\Apps\JobHunt` here; stopping a JobHunt that runs from there; what `/release` does), **2) Run Debug** builds Debug and runs it from the repo's `bin` folder (Debug is never deployed), and **3) Run Release** starts the installed Release copy without building. Picks combine: `13` (or `-Redeploy -RunRelease`, as above) is Deploy & Run. A double-click on `run.bat` opens the menu, and `-DryRun` prints what would be built and launched. Each Release redeploy refreshes JobHunt's MindAttic Vault settings manifest. Your data under `%LocalAppData%\MindAttic\JobHunt\` and your documents are never touched by a redeploy.
 
 ### First run
 

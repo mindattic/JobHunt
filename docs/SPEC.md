@@ -24,7 +24,7 @@ finished product is JobHunt 3.0, PLAN.md milestones 0–7 complete.
 - The hunt (LinkedIn primary, Indeed pilot), Best Fits and the fit score.
 - Job understanding, résumé prefill and tailored documents.
 - Apply (N) through Easy Apply, tracking, scheduled hunts and CSV export.
-- Vault-backed settings and BYOK LLM keys; deploy on `R:\MindAttic\Apps\JobHunt`.
+- Vault-backed settings and BYOK LLM keys; deploy on `<Release folder>\JobHunt`.
 
 ### 2.2 Never in the product
 - **A scraper farm or challenge bypass**: one applicant's own browser, human-paced, stopping at any CAPTCHA,
