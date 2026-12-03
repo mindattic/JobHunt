@@ -118,6 +118,6 @@ _Nothing recorded yet._
 | JH-T95 | 2026-11-30 | feature | open | Fit and finish, docs current, owner sign-off | — |
 | JH-T96 | 2026-11-30 | feature | open | As the owner, I run a scheduled hunt, apply in dry run and then for real once, and approve 3.0 | — |
 | JH-T97 | 2026-12-02 | fix | closed | Fails on main: JobHunt.Tests.LampSettingsTests.VaultSaves_RefreshTheRunningApp — Assert.That(s.DryRun, Is.False) Expected: False But was: True (landed on main since the last green run: tickets JH-T33, JH-T4, JH-T7 in a385f20 JobHunt.App logs to MindAttic.Log 3.0.0 (VaultPaths.LoggingDbPath, Component tag) instead of a daily file (JH-T33); 514d9c9 Add NUnit tests for LinkedInSearcher's browser flow (JH-T4); 2e33590 NUnit tests for JobPosting.AnnualizedSalary's period multipliers (JH-T7)) | dac17f1 |
-| JH-T98 | 2026-12-03 | chore | open | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | — |
+| JH-T98 | 2026-12-03 | chore | closed | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | 11e0250 |
 | JH-T99 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
-| JH-T100 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
+| JH-T100 | 2026-12-03 | chore | closed | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | children done |
