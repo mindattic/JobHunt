@@ -129,3 +129,32 @@ story is approved and prioritised in build order; the planner splits a story int
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, PLAN, RESUME_GUIDE, the code and the ticket history; PLAN.md milestones 4–7 became MS-153 and MS-156 | MAT-T392 |
 | 2026-11-30 | MAT-T462 single-source pass: 6 renamed; "Operations" bucket reframed as the outcome "Runs like every MindAttic app"; job reading re-pointed to Legion, documents to MindAttic.Export, the daily hunt to MindAttic.Scheduler, Easy Apply to Auto.WebNav; MS-153 epics require E4 (JH-T45), MS-156 epics require the 2.0 sign-off (JH-T83) | MAT-T469 |
+| 2026-12-07 | Electron app planned (section 9): Electron becomes the UI standard; the WPF app stays installed | MAT-T587 |
+
+## 9. Electron app
+**JobHunt Electron app — JH-T104 — band 1000.** Owner, 2026-12-07 (MAT-T587): Electron becomes the standard UI for
+every MindAttic app; the old UI stays. JobHunt gets JobHunt.Electron.exe on the shared kit (@mindattic/electron-*) over
+a headless .NET `JobHunt.UiHost` built on MindAttic.Components.Electron.Host, following
+MindAttic.Components/docs/electron/ARCHITECTURE.md. The logic in JobHunt.App/MainWindow.xaml.cs moves into a UI-neutral
+`JobHuntSession` in JobHunt.Core, so WPF and Electron read the same model and nothing that works in C# is rewritten in
+TypeScript. The WPF app (sections 1–8) stays as it is and stays installed; Electron becomes the default only after a
+recorded parity check. Built in this order:
+
+#### (a) Headless JobHunt session — JH-T105 (1090)
+- **Panel logic runs without WPF** — JH-T106: every panel message is a JobHuntSession method; hunt, sign-in, apply and dry run sit behind IBoardViews and IShellActions.
+- **UiHost serves the session** — JH-T109: JobHunt.UiHost on the Electron Bridge with a typed contract (jobhunt.contract.ts).
+#### (b) JobHunt Electron shell — JH-T112 (1080)
+- **Electron window opens** — JH-T113: scaffold on the kit; panel tabs, splitter, board area and command bar; connects to the UiHost.
+#### (c) Screens at parity with panel.html and the board pane
+- **Applicant setup pages — JH-T116 (1070):** Applicant page — JH-T117 (profile, board sign-ins, profile transfer); Job requirements page — JH-T120 (live search preview).
+- **Hunt results pages — JH-T122 (1060):** Best fits page — JH-T123; Applications page — JH-T125.
+- **Settings and backup page — JH-T127 (1050):** Settings page — JH-T128 (settings and keys via Vault, dry run, backup and restore, deleted applicants).
+- **Board pane — JH-T131 (1040):** Board views in Electron — JH-T145 (one persistent view per board per applicant, tabs, address bar); Board automation over CDP — JH-T147 (hunt, sign-in and apply unchanged in Core; Live Observation and the session recording keep working).
+#### (d) Shortcuts and toasts — JH-T132 (1030)
+- **Shortcuts at parity** — JH-T133: Alt+H, Alt+A, Escape on toasts, F10/F11 dev tools in dev builds, remembered window state. JobHunt.App has no tray, deep links or single instance, so none are planned.
+#### (e) Build and release — JH-T135 (1020)
+- **Release beside JobHunt.App** — JH-T136: run.ps1 and /release ship JobHunt.Electron.exe and its UiHost to R:\Apps\JobHunt beside JobHunt.App.exe.
+#### (f) Parity and default switch — JH-T138 (1010)
+- **Electron app spec** — JH-T139: this section.
+- **Recorded parity check** — JH-T141: docs/electron-parity.md, every gap ticketed before the switch.
+- **Electron is the default** — JH-T143: launches open JobHunt.Electron.exe; JobHunt.App.exe stays installed.
