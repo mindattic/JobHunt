@@ -121,3 +121,59 @@ _Nothing recorded yet._
 | JH-T98 | 2026-12-03 | chore | closed | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | 11e0250 |
 | JH-T99 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
 | JH-T100 | 2026-12-03 | chore | closed | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | children done |
+| JH-T101 | 2026-12-03 | fix | closed | Use the Release folder: one flat Release deploy, no C:\Apps or Debug/Release paths (MAT-T550) | 50af1a0 |
+| JH-T102 | 2026-12-03 | chore | closed | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | children done |
+| JH-T103 | 2026-12-04 | feature | open | MS-63 check #2 (exists) fails: Release exe on R: | — |
+| JH-T104 | 2026-12-07 | feature | open | JobHunt gets an Electron desktop app (JobHunt.Electron.exe) on the MindAttic.Components.Electron kit over a headless JobHunt.UiHost, at parity or better with the WPF app, which stays installed | — |
+| JH-T105 | 2026-12-07 | feature | open | What MainWindow.xaml.cs decides moves into a UI-neutral JobHuntSession in JobHunt.Core, hosted by JobHunt.UiHost on MindAttic.Components.Electron.Host; WPF reads the same session | — |
+| JH-T106 | 2026-12-07 | feature | closed | Every panel action JobHunt.App handles is a JobHuntSession method in JobHunt.Core | children done |
+| JH-T107 | 2026-12-07 | feature | closed | JobHuntSession in Core owns applicants, profile, search, jobs, application log and settings; MainWindow delegates to it | 6a36bb8 |
+| JH-T108 | 2026-12-07 | feature | closed | Hunt, sign-in, apply and dry run move into JobHuntSession behind IBoardViews and IShellActions; WPF implements both | ff3904c |
+| JH-T109 | 2026-12-07 | feature | closed | JobHunt.UiHost hosts JobHuntSession on the Electron Bridge with a typed contract | children done |
+| JH-T110 | 2026-12-07 | feature | closed | New JobHunt.UiHost (net10.0) hosts JobHuntSession on MindAttic.Components.Electron.Host | ca0c631 |
+| JH-T111 | 2026-12-07 | feature | closed | JobHunt.UiHost/contract/jobhunt.contract.ts types every method, state slice and event on both sides | 3d4b650 |
+| JH-T112 | 2026-12-07 | feature | open | JobHunt.Electron on the kit opens the JobHunt window layout and connects to JobHunt.UiHost | — |
+| JH-T113 | 2026-12-07 | feature | closed | JobHunt.Electron.exe opens the panel, splitter, board area and command bar and connects to the UiHost | children done |
+| JH-T114 | 2026-12-07 | feature | closed | npm create @mindattic/electron-app JobHunt.Electron with the UiHost as its supervised backend | 080046a |
+| JH-T115 | 2026-12-07 | feature | closed | Renderer layout of the JobHunt window: tabbed panel, splitter, board area and command bar | 3ca6ad3 |
+| JH-T116 | 2026-12-07 | feature | open | The Applicant and Job Requirements pages run in Electron at parity with panel.html | — |
+| JH-T117 | 2026-12-07 | feature | open | Add, pick and edit applicants, their board sign-ins and profile transfer in Electron | — |
+| JH-T118 | 2026-12-07 | feature | open | Applicant picker and the full profile form in JobHunt.Electron | — |
+| JH-T119 | 2026-12-07 | feature | open | Board password rows, sign-in buttons and profile export/import on the Applicant page | — |
+| JH-T120 | 2026-12-07 | feature | open | Edit the search profile and preview the LinkedIn searches in Electron | — |
+| JH-T121 | 2026-12-07 | feature | open | Job Requirements page with live search preview in JobHunt.Electron | — |
+| JH-T122 | 2026-12-07 | feature | open | The Best Fits and Applications pages run in Electron at parity with panel.html | — |
+| JH-T123 | 2026-12-07 | feature | open | Ranked best fits with selection feeding Apply, in Electron | — |
+| JH-T124 | 2026-12-07 | feature | open | Best Fits page on the kit ListView with selection and open actions | — |
+| JH-T125 | 2026-12-07 | feature | open | The application log per applicant in Electron | — |
+| JH-T126 | 2026-12-07 | feature | open | Applications page on the kit DataGrid | — |
+| JH-T127 | 2026-12-07 | feature | open | The Settings page (keys, dry run, backup, deleted applicants) runs in Electron at parity with panel.html | — |
+| JH-T128 | 2026-12-07 | feature | open | Settings and API keys, backup and restore, and deleted applicants in Electron | — |
+| JH-T129 | 2026-12-07 | feature | open | Settings page section for settings, dry run and Open in Vault | — |
+| JH-T130 | 2026-12-07 | feature | open | Backup & restore and Deleted applicants sections on the Electron Settings page | — |
+| JH-T131 | 2026-12-07 | feature | open | The job-board pane (one browser view per board per applicant, address bar, automation over CDP, live observation) runs in Electron at parity with JobHunt.App | — |
+| JH-T132 | 2026-12-07 | feature | open | JobHunt's keyboard shortcuts and toasts work in Electron; no tray, deep links or single instance because JobHunt.App has none | — |
+| JH-T133 | 2026-12-07 | feature | open | Alt+H, Alt+A, Escape and the dev-tools keys behave as in JobHunt.App | — |
+| JH-T134 | 2026-12-07 | feature | open | Access keys, toast host and dev-tools keys in JobHunt.Electron | — |
+| JH-T135 | 2026-12-07 | feature | open | run.ps1 and /release build JobHunt.Electron and ship it beside JobHunt.App.exe in R:\Apps\JobHunt | — |
+| JH-T136 | 2026-12-07 | feature | open | One Release build puts JobHunt.Electron.exe and JobHunt.UiHost beside JobHunt.App.exe | — |
+| JH-T137 | 2026-12-07 | chore | open | run.ps1 and the Release deploy build and package JobHunt.Electron with its UiHost | — |
+| JH-T138 | 2026-12-07 | feature | open | Electron becomes JobHunt's default UI only after a recorded parity check; JobHunt.App stays installed | — |
+| JH-T139 | 2026-12-07 | docs | closed | docs/SPEC.md describes the Electron app plan beside the WPF app's sections | children done |
+| JH-T140 | 2026-12-07 | docs | closed | Add the Electron app section to docs/SPEC.md | 88e68a3 |
+| JH-T141 | 2026-12-07 | feature | open | Every JobHunt.App action is checked in Electron and the result recorded | — |
+| JH-T142 | 2026-12-07 | docs | open | Walk JobHunt.App against JobHunt.Electron and record the result in docs/electron-parity.md | — |
+| JH-T143 | 2026-12-07 | feature | open | JobHunt launches the Electron app by default; JobHunt.App stays installed | — |
+| JH-T144 | 2026-12-07 | chore | open | run.ps1 and shortcuts launch JobHunt.Electron by default, JobHunt.App kept | — |
+| JH-T145 | 2026-12-07 | feature | open | Each applicant's boards open in their own persistent Electron browser views with tabs and an address bar | — |
+| JH-T146 | 2026-12-07 | feature | open | Electron main hosts per-applicant, per-board WebContentsViews behind board.open/close/show | — |
+| JH-T147 | 2026-12-07 | feature | open | Hunt, auto sign-in and apply drive the Electron board views through CDP, unchanged in JobHunt.Core | — |
+| JH-T148 | 2026-12-07 | feature | open | ElectronBoardViews hands JobHuntSession a CDP IBrowserSurface per Electron board view | — |
+| JH-T149 | 2026-12-07 | feature | open | Electron JobHunt registers with AutoWebNav Live Observation and writes the session recording | — |
+| JH-T150 | 2026-12-17 | feature | closed | The app's exe carries its own icon (ApplicationIcon on its assets icon), so the taskbar, window and MindAttic Apps shortcut stop showing the stock icon; part of MAT-T703 | 1710658 |
+| JH-T151 | 2026-12-17 | chore | closed | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | children done |
+| JH-T152 | 2026-12-17 | feature | open | Intake works as one: wire its features together and prove the epic's acceptance end to end | — |
+| JH-T153 | 2026-12-19 | feature | closed | Every caller of JobHunt's WPF app is listed in docs/ELECTRON-PORT.md as kept, repointed or shimmed, and src/JobHunt.Electron/contract.ts with its generated C# declares every method and state path the WPF UI uses (MAT-T732, mindattic-agent-standard/docs/ELECTRON-STANDARD.md section 8 feature 1) | children done |
+| JH-T154 | 2026-12-19 | docs | closed | JobHunt: write docs/ELECTRON-PORT.md, the caller inventory for the Electron port (mindattic-agent-standard/docs/ELECTRON-STANDARD.md section 6): grep the workspace D:\Projects\MindAttic (plus R:\Apps shortcuts, Auto.GamePlay's TourGroup entries and MindAttic.Scheduler jobs) for the exe built from JobHunt/JobHunt.App (JobHunt.App.csproj, WPF frame around WebView2 panel.html), its command-line switches, named pipes, mutexes, x:// protocol, app-bus source names and every x:Name/AutomationId a tour, test or doc names; list each with file:line and mark it kept (UiHost or kit keeps it), repointed (a proposed task filed in the caller's repo) or shimmed (MindAttic.Components.Electron.Shim). Also record each WPF window/view with its XAML line count and the MainWindow size/min size for createApp({ window }). Its TourGroup entry keeps record:false; list the Auto.WebNav live-observation hooks. Acceptance: docs-only commit; the repo still builds (dotnet build) | 84efd63 |
+| JH-T155 | 2026-12-19 | feature | open | After the owner signs off the parity check (JH-T138), JobHunt/JobHunt.App (JobHunt.App.csproj, WPF frame around WebView2 panel.html) with its tests, its MindAttic.Components.Wpf reference and App.xaml is deleted in one task and beside is removed from .agent/publish.json (MAT-T732 amends this epic's 'WPF stays installed'; mindattic-agent-standard/docs/ELECTRON-STANDARD.md section 1 rule 4) | — |
+| JH-T156 | 2026-12-19 | feature | open | Headless JobHunt session works as one: wire its stories together and prove the feature's acceptance end to end | — |
