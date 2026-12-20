@@ -18,7 +18,8 @@ public sealed record JobHuntSnapshot(
     JobsSnapshot Jobs,
     ApplicationsSnapshot Applications,
     SettingsSnapshot Settings,
-    StatusSnapshot Status)
+    StatusSnapshot Status,
+    HuntSnapshot Hunt)
 {
     public static JobHuntSnapshot Empty { get; } = new(
         new UsersSnapshot(null, [], []),
@@ -28,7 +29,8 @@ public sealed record JobHuntSnapshot(
         new JobsSnapshot([]),
         new ApplicationsSnapshot([]),
         new SettingsSnapshot(new SettingsValues("", true, 0, true), []),
-        new StatusSnapshot("", 0, true));
+        new StatusSnapshot("", 0, true, false, false),
+        new HuntSnapshot(false, null, null, null, null, false));
 }
 
 /// <summary>Every applicant: the live ones and the deleted ones Settings can restore.</summary>
@@ -72,8 +74,14 @@ public sealed record SettingsValues(string SelectedLlmProvider, bool DryRun, int
 
 public sealed record ProviderInfo(string Id, string DisplayName, bool HasKey);
 
-/// <summary>The status line, the number of jobs selected to apply to, and whether applying is a dry run.</summary>
-public sealed record StatusSnapshot(string Text, int SelectedCount, bool DryRun);
+/// <summary>The command bar: the status line, the number of jobs selected to apply to, whether
+/// applying is a dry run, whether a hunt holds the board view, and whether the hunt button
+/// (Hunt now, or Stop hunt while hunting) can be pressed.</summary>
+public sealed record StatusSnapshot(string Text, int SelectedCount, bool DryRun, bool Hunting, bool CanHunt);
+
+/// <summary>The latest hunt report. A null <see cref="Message"/> keeps the last one shown;
+/// <see cref="ShowBestFits"/> is set once, on the report that ends a hunt with new best fits.</summary>
+public sealed record HuntSnapshot(bool Running, string? Message, int? Seen, int? New, int? Recommended, bool ShowBestFits);
 
 /// <summary>What a best-fit card shows.</summary>
 public sealed record JobCard(

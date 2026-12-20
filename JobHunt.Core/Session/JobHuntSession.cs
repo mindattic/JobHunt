@@ -1,3 +1,4 @@
+using AutoWebNav;
 using JobHunt.Core.Boards;
 using JobHunt.Core.Boards.LinkedIn;
 using JobHunt.Core.Data;
@@ -6,6 +7,7 @@ using JobHunt.Core.Jobs;
 using JobHunt.Core.Llm;
 using JobHunt.Core.Profile;
 using JobHunt.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MindAttic.Export.Artifacts;
 
@@ -27,9 +29,21 @@ public sealed class JobHuntSession(
     BoardPasswords passwords,
     DatabaseTransfer transfer,
     JobBoardRegistry boards,
+    HuntRunner hunter,
+    JobHuntPaths paths,
+    IServiceProvider services,
     ILogger<JobHuntSession> log)
 {
     private bool watchingSettings;
+    private IBoardViews views = null!;
+    private IShellActions shell = null!;
+
+    /// <summary>The surface of the board view being shown for the active applicant; null while
+    /// it is starting or none is shown. Only <see cref="SwapBoardAsync"/> assigns it.</summary>
+    private IBrowserSurface? boardSurface;
+    private int? boardUserId;
+    private readonly SemaphoreSlim boardGate = new(1, 1);
+    private CancellationTokenSource? huntCts;
 
     public JobHuntSnapshot Snapshot { get; private set; } = JobHuntSnapshot.Empty with { Board = new BoardStatusSnapshot(LinkedInJobBoard.BoardId, null) };
 
@@ -41,18 +55,26 @@ public sealed class JobHuntSession(
     /// <summary>A short message for the person (a toast); true when it reports a failure.</summary>
     public event Func<string, bool, Task>? Notice;
 
-    /// <summary>The active applicant changed or was reloaded: show their board views.</summary>
-    public event Func<Task>? ApplicantShown;
-
     public int? ActiveUserId => settings.Current.ActiveProfileId;
 
-    /// <summary>True while a hunt holds the board view (sign-in included). Set by the front door
-    /// that runs the hunt.</summary>
-    public bool Hunting { get; set; }
+    /// <summary>True from the moment a hunt is asked for (sign-in included) until it has fully ended —
+    /// the lock that keeps a second hunt, an applicant switch, or an import from pulling the page
+    /// out from under it.</summary>
+    public bool Hunting { get; private set; }
 
     public string ActiveBoardId { get; private set; } = LinkedInJobBoard.BoardId;
 
     public IJobBoard Board => boards.Get(ActiveBoardId);
+
+    private IBoardSignIn BoardSignIn => services.GetRequiredKeyedService<IBoardSignIn>(ActiveBoardId);
+
+    /// <summary>Connects the front door's board views and desktop actions. Call once, before <see cref="StartAsync"/>.</summary>
+    public void Attach(IBoardViews boardViews, IShellActions shellActions)
+    {
+        views = boardViews;
+        shell = shellActions;
+        views.PageLoaded += PushBoardStatusAsync;
+    }
 
     /// <summary>Loads the settings, makes sure the active applicant still exists, watches the
     /// settings for saves made in MindAttic Vault, and publishes everything.</summary>
@@ -88,24 +110,292 @@ public sealed class JobHuntSession(
 
     // ── board shown ─────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The board view now shows <paramref name="boardId"/>; its sign-in state is unknown
-    /// until <see cref="SetBoardSignedInAsync"/>.</summary>
-    public void SelectBoard(string boardId)
+    private void SelectBoard(string boardId)
     {
         ActiveBoardId = boardId;
         Snapshot = Snapshot with { Board = new BoardStatusSnapshot(boardId, null) };
     }
 
-    public Task SetBoardSignedInAsync(bool signedIn)
+    /// <summary>The command bar's state: the hunt button follows the hunt and the board view.</summary>
+    private StatusSnapshot StatusWith(StatusSnapshot status) => status with
     {
-        Snapshot = Snapshot with { Board = new BoardStatusSnapshot(ActiveBoardId, signedIn) };
-        return RaiseAsync(SessionSlice.Boards);
+        Hunting = Hunting,
+        CanHunt = Hunting ? huntCts is { IsCancellationRequested: false } : ActiveUserId != null && boardSurface != null,
+    };
+
+    private Task RaiseStatusAsync()
+    {
+        Snapshot = Snapshot with { Status = StatusWith(Snapshot.Status) };
+        return RaiseAsync(SessionSlice.Status);
     }
 
-    public Task SetStatusAsync(string text)
+    private Task SetStatusAsync(string text)
     {
-        Snapshot = Snapshot with { Status = Snapshot.Status with { Text = text } };
+        Snapshot = Snapshot with { Status = StatusWith(Snapshot.Status with { Text = text }) };
         return RaiseAsync(SessionSlice.Status);
+    }
+
+    private Task SetHuntAsync(HuntSnapshot hunt)
+    {
+        Snapshot = Snapshot with { Hunt = hunt };
+        return RaiseAsync(SessionSlice.Hunt);
+    }
+
+    // ── board views ─────────────────────────────────────────────────────────────────────────────
+
+    private string HuntHoldsBoard => $"The hunt is using the {Board.DisplayName} pane. Stop it first.";
+
+    /// <summary>Switches the board view to <paramref name="boardId"/> for the active applicant (a board tab).</summary>
+    public async Task ShowBoardAsync(string boardId)
+    {
+        // Switching hides the view the hunt is driving.
+        if (await BlockedByHuntAsync(HuntHoldsBoard)) return;
+        if (ActiveUserId is { } id) await ShowBoardForAsync(id, boardId);
+    }
+
+    /// <summary>
+    /// Shows the board view for <paramref name="userId"/>. A browser profile is fixed when its view
+    /// is created, so a different applicant means new views over that applicant's own profile
+    /// folder — never someone else's LinkedIn session.
+    /// </summary>
+    private async Task ShowBoardForAsync(int? userId, string? requestedBoardId = null)
+    {
+        // One switch at a time: tearing a view down while it is still starting aborts it.
+        await boardGate.WaitAsync();
+        try
+        {
+            if (!await SwapBoardAsync(userId, requestedBoardId)) return;
+        }
+        finally
+        {
+            boardGate.Release();
+        }
+        // Outside the gate: a sign-in can take many seconds and must not hold up switching again.
+        if (userId is { } signedInFor) await AutoSignInAsync(signedInFor);
+    }
+
+    /// <summary>Shows the board view; false when it was already showing that applicant and board,
+    /// or none is shown. A null <paramref name="requestedBoardId"/> keeps the active board (an
+    /// applicant switch doesn't change the board).</summary>
+    private async Task<bool> SwapBoardAsync(int? userId, string? requestedBoardId = null)
+    {
+        var targetBoardId = requestedBoardId ?? ActiveBoardId;
+        if (userId == boardUserId && targetBoardId == ActiveBoardId && (boardSurface != null || userId is null)) return false;
+
+        boardUserId = userId;
+        SelectBoard(targetBoardId);
+        boardSurface = null;
+        await RaiseAsync(SessionSlice.Boards);
+        await RaiseStatusAsync();
+
+        IBrowserSurface? surface;
+        try { surface = await views.ShowAsync(userId, Board); }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "The {Board} pane failed to start for user {User}", Board.DisplayName, userId);
+            await RaiseStatusAsync();
+            await NotifyAsync($"{Board.DisplayName} couldn't start: {ex.Message}", error: true);
+            return false;
+        }
+        boardSurface = surface;
+        await RaiseStatusAsync();
+        return surface is not null;
+    }
+
+    /// <summary>Signs the applicant in with their saved account when the view is signed out and
+    /// auto sign-in is on. Challenges (codes, CAPTCHAs) are always left to the person.</summary>
+    private async Task AutoSignInAsync(int userId, bool force = false)
+    {
+        if (boardSurface is null || boardUserId != userId)
+        {
+            if (force) await NotifyAsync($"{Board.DisplayName} is still loading. Try again in a moment.", error: true);
+            return;
+        }
+        var user = await profiles.LoadAsync(userId);
+        var account = user?.BoardAccounts.FirstOrDefault(a => a.BoardId == Board.Id);
+        if (account is null || (!account.AutoSignIn && !force)) return;
+
+        if (Hunting && !force) return;
+        var surface = boardSurface;
+        try { if (!force && await IsBoardSignedInAsync(surface)) return; }
+        catch (Exception ex) when (!ReferenceEquals(surface, boardSurface)) { log.LogDebug(ex, "Pane replaced while checking sign-in"); return; }
+        SignInResult result;
+        try
+        {
+            result = await BoardSignIn.EnsureSignedInAsync(
+                surface, Board.SignInUrl, account.SignInEmail, passwords.Get(userId, Board.Id), CancellationToken.None);
+        }
+        catch (Exception ex) when (!ReferenceEquals(surface, boardSurface))
+        {
+            // The applicant was switched mid-sign-in and this view is gone — nothing to report.
+            log.LogDebug(ex, "Sign-in abandoned: the board pane was replaced");
+            return;
+        }
+        if (result.Status != SignInStatus.AlreadySignedIn || force)
+            await NotifyAsync(result.Message, error: result.Status is SignInStatus.Failed or SignInStatus.NeedsYou);
+    }
+
+    /// <summary>
+    /// Is the board view signed in? First the site's own session cookie (true however the user
+    /// signed in — Google, Apple, email), then the page itself. A cookie the site has since
+    /// rejected is caught later anyway: the results page shows the sign-in wall and the hunt stops.
+    /// </summary>
+    private async Task<bool> IsBoardSignedInAsync(IBrowserSurface surface)
+    {
+        if (Board.SessionCookieName is { } name && await views.HasCookieAsync(Board.HomeUrl, name)) return true;
+        return await BoardSignIn.IsSignedInAsync(surface, CancellationToken.None);
+    }
+
+    /// <summary>Tells the Applicant tab whether the view is signed in, every time it lands on a page —
+    /// that's how a Google/Apple sign-in done by hand shows up as "Signed in".</summary>
+    private async Task PushBoardStatusAsync(IBrowserSurface surface)
+    {
+        if (!ReferenceEquals(surface, boardSurface) || Hunting) return;   // a replaced view, or the hunt owns it
+        bool signedIn;
+        try { signedIn = await IsBoardSignedInAsync(surface); }
+        catch (Exception ex) { log.LogDebug(ex, "Couldn't read the pane's sign-in state"); return; }
+        Snapshot = Snapshot with { Board = new BoardStatusSnapshot(ActiveBoardId, signedIn) };
+        await RaiseAsync(SessionSlice.Boards);
+    }
+
+    /// <summary>Opens <paramref name="boardId"/>'s sign-in page in its view, for the person to sign in by hand.</summary>
+    public async Task OpenSignInAsync(string? boardId)
+    {
+        if (await BlockedByHuntAsync(HuntHoldsBoard)) return;
+        boardId ??= Board.Id;
+        if (ActiveUserId is not { } userId) return;
+        if (boardId != Board.Id || boardSurface is null) await ShowBoardForAsync(userId, boardId);
+        if (boardSurface is null || !views.Navigate(Board.SignInUrl))
+            await NotifyAsync($"{Board.DisplayName} is still loading. Try again in a moment.", error: true);
+    }
+
+    /// <summary>Signs in to <paramref name="boardId"/> now with the saved account, auto sign-in or not.</summary>
+    public async Task SignInNowAsync(string? boardId)
+    {
+        if (await BlockedByHuntAsync(HuntHoldsBoard)) return;
+        boardId ??= Board.Id;
+        if (ActiveUserId is not { } userId) return;
+        if (boardId != Board.Id || boardSurface is null) await ShowBoardForAsync(userId, boardId);
+        await AutoSignInAsync(userId, force: true);
+    }
+
+    /// <summary>Opens a posting in the (signed-in) board view — only the board's own site.</summary>
+    public async Task OpenPostingAsync(string url)
+    {
+        if (!IsBoardUrl(url)) return;
+        if (await BlockedByHuntAsync(HuntHoldsBoard)) return;
+        views.Navigate(url);
+    }
+
+    // Compare the parsed host: a prefix check would let "linkedin.com.evil.example" through.
+    private bool IsBoardUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var target) && Uri.TryCreate(Board.HomeUrl, UriKind.Absolute, out var home)
+        && target.Scheme == home.Scheme && string.Equals(target.Host, home.Host, StringComparison.OrdinalIgnoreCase)
+        && target.Port == home.Port;
+
+    // ── hunting ─────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Saves the requirements, then hunts with them — in that order, so the hunt sees them.</summary>
+    public async Task SaveAndHuntAsync(SearchProfile search)
+    {
+        if (Hunting) return;
+        await SaveSearchAsync(search, preview: false, quiet: true);
+        await StartHuntAsync();
+    }
+
+    /// <summary>Stops a running hunt; a hunt still signing in can't be stopped yet.</summary>
+    public void StopHunt() => huntCts?.Cancel();
+
+    /// <summary>The hunt button: stops a running hunt, otherwise starts one.</summary>
+    public async Task ToggleHuntAsync()
+    {
+        if (huntCts is { } running)
+        {
+            running.Cancel();
+            await RaiseStatusAsync();
+            return;
+        }
+        await StartHuntAsync();
+    }
+
+    public async Task StartHuntAsync()
+    {
+        if (Hunting) return;
+        if (ActiveUserId is not { } userId) { await NotifyAsync("Add an applicant first.", error: true); return; }
+        if (boardSurface is null) { await NotifyAsync($"{Board.DisplayName} is still loading. Try again in a moment.", error: true); return; }
+        Hunting = true;           // taken before sign-in: that can take seconds, and nothing may start meanwhile
+        await RaiseStatusAsync();
+        try { await HuntAsync(userId, boardSurface); }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Hunt failed");
+            await NotifyAsync($"The hunt stopped: {ex.Message}", error: true);
+        }
+        finally
+        {
+            Hunting = false;
+            await RaiseStatusAsync();
+            await SetHuntAsync(new HuntSnapshot(false, null, null, null, null, false));   // the panel can never be left locked
+        }
+    }
+
+    private async Task HuntAsync(int userId, IBrowserSurface surface)
+    {
+        var user = await profiles.LoadAsync(userId) ?? throw new InvalidOperationException("That applicant no longer exists.");
+        var search = await searches.GetOrCreatePrimaryAsync(user);
+        if (search.SearchTerms.Count == 0)
+        {
+            await NotifyAsync("Add at least one search keyword on the Job Requirements tab first.", error: true);
+            return;
+        }
+        var board = Board;
+        if (board is not ISearchableBoard searchable) return;
+
+        // Signed in first: signed-out search results hide Easy Apply and ignore half the filters.
+        // A session already in the view (however it was made) is all that's needed; only without
+        // one does JobHunt try the optional saved password.
+        var signIn = new SignInResult(SignInStatus.AlreadySignedIn, "");
+        if (!await IsBoardSignedInAsync(surface))
+        {
+            var account = user.BoardAccounts.FirstOrDefault(a => a.BoardId == board.Id);
+            signIn = await BoardSignIn.EnsureSignedInAsync(surface, board.SignInUrl, account?.SignInEmail, passwords.Get(userId, board.Id), CancellationToken.None);
+        }
+        if (signIn.Status is not (SignInStatus.AlreadySignedIn or SignInStatus.SignedIn))
+        {
+            log.LogWarning("Hunt for user {User} not started: {Board} sign-in {Status} ({Message})", userId, board.DisplayName, signIn.Status, signIn.Message);
+            await NotifyAsync(signIn.Status == SignInStatus.NoCredentials
+                ? $"Sign in to {board.DisplayName} in the pane on the right (Google, Apple or email all work), then hunt again."
+                : signIn.Message, error: true);
+            return;
+        }
+
+        using var cts = new CancellationTokenSource();
+        huntCts = cts;
+        await RaiseStatusAsync();
+        await SetHuntAsync(new HuntSnapshot(true, "Hunting…", null, null, null, false));
+        var lastPushedSeen = 0;
+        var progress = new Progress<HuntProgress>(async p =>
+        {
+            await SetStatusAsync(p.Message);
+            await SetHuntAsync(new HuntSnapshot(true, p.Message, p.Seen, p.New, p.Recommended, false));
+            if (p.Seen - lastPushedSeen >= 5) { lastPushedSeen = p.Seen; await RefreshJobsAsync(); }
+        });
+
+        try
+        {
+            var pacer = new RandomPacer(() => (settings.Current.MinActionDelayMs, settings.Current.MaxActionDelayMs));
+            var summary = await hunter.RunAsync(user, search, searchable, surface, pacer, progress, cts.Token);
+            await RefreshJobsAsync();
+            await RefreshSearchAsync();
+            await SetStatusAsync(summary.Message);
+            await SetHuntAsync(new HuntSnapshot(false, summary.Message, summary.Seen, summary.New, summary.Recommended, summary.Recommended > 0));
+            await NotifyAsync(summary.Message, error: summary.Stop is HuntStop.Challenge or HuntStop.SignedOut or HuntStop.Unrecognized or HuntStop.Failed);
+        }
+        finally
+        {
+            if (ReferenceEquals(huntCts, cts)) huntCts = null;
+            await RaiseStatusAsync();
+        }
     }
 
     // ── applicants ──────────────────────────────────────────────────────────────────────────────
@@ -135,8 +425,6 @@ public sealed class JobHuntSession(
         await RefreshAllAsync();
     }
 
-    public Task<UserProfile?> LoadUserAsync(int id) => profiles.LoadAsync(id);
-
     public async Task SaveProfileAsync(UserProfile incoming)
     {
         var isNew = incoming.Id == 0;
@@ -161,12 +449,15 @@ public sealed class JobHuntSession(
         }
     }
 
-    /// <summary>Hides an applicant (restorable from Settings). The front door asks the person first.</summary>
+    /// <summary>Hides an applicant (restorable from Settings), once the person confirms.</summary>
     public async Task DeleteUserAsync(int id)
     {
         if (await BlockedByHuntAsync("Stop the hunt before deleting an applicant.")) return;
         var user = await profiles.LoadAsync(id);
         if (user is null) return;
+        if (!await shell.ConfirmAsync("Delete applicant",
+                $"Delete {user.DisplayName}?\n\nTheir profile, job requirements, jobs and application history are kept, hidden, and can be restored from Settings."))
+            return;
         await profiles.DeleteAsync(id);
         log.LogInformation("Applicant {User} deleted", id);
         if (ActiveUserId == id) SetActiveUser((await profiles.ListAsync()).FirstOrDefault()?.Id);
@@ -207,9 +498,8 @@ public sealed class JobHuntSession(
     // ── job requirements ────────────────────────────────────────────────────────────────────────
 
     /// <summary>Saves the active applicant's requirements. With <paramref name="preview"/>, shows the
-    /// first keyword's search through <paramref name="showInBoard"/>, which is null while the board
-    /// view is still loading.</summary>
-    public async Task SaveSearchAsync(SearchProfile search, bool preview, bool quiet = false, Action<string>? showInBoard = null)
+    /// first keyword's search in the board view.</summary>
+    public async Task SaveSearchAsync(SearchProfile search, bool preview, bool quiet = false)
     {
         if (ActiveUserId is not { } userId) return;
         if (search.UserProfileId != 0 && search.UserProfileId != userId)
@@ -227,11 +517,11 @@ public sealed class JobHuntSession(
 
         if (preview && Hunting)
             await NotifyAsync($"Saved. The hunt is using the {Board.DisplayName} pane; preview it once the hunt stops.", error: true);
-        else if (preview && showInBoard is null)
+        else if (preview && boardSurface is null)
             await NotifyAsync($"{Board.DisplayName} is still loading. Try again in a moment.", error: true);
         else if (preview && saved.SearchTerms.Count > 0)
         {
-            showInBoard!(Board.BuildSearchUrl(saved.SearchTerms[0], saved.Filters));
+            views.Navigate(Board.BuildSearchUrl(saved.SearchTerms[0], saved.Filters));
             await NotifyAsync($"Showing \"{saved.SearchTerms[0]}\" on {Board.DisplayName}.");
         }
         else if (!preview && !quiet) await NotifyAsync("Job requirements saved.");
@@ -254,6 +544,32 @@ public sealed class JobHuntSession(
         await RaiseAsync(SessionSlice.Status);
     }
 
+    /// <summary>The Apply button. The Easy Apply engine isn't built yet: nothing is opened or sent.</summary>
+    public Task ApplyAsync()
+    {
+        var count = Snapshot.Status.SelectedCount;
+        log.LogInformation("Apply clicked with {Count} selected (dry run {DryRun})", count, settings.Current.DryRun);
+        return shell.InformAsync("Apply",
+            $"{count} job(s) are selected.\n\nThe Easy Apply engine is milestone 6 in docs/PLAN.md and isn't built yet — nothing was opened or sent.");
+    }
+
+    /// <summary>Opens a tailored document in Word (or whatever handles .docx) — only files inside
+    /// JobHunt's own documents folder.</summary>
+    public void OpenDocument(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths.DocumentsRoot)) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+            return;
+        shell.OpenPath(full);
+    }
+
+    public async Task OpenVaultAsync()
+    {
+        if (!shell.OpenVault(JobHuntSettings.AppId))
+            await NotifyAsync($"MindAttic Vault isn't installed; edit {settings.VaultFilePath} instead.", error: true);
+    }
+
     // ── publishing ──────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Republishes everything for the active applicant and shows their board views.</summary>
@@ -264,7 +580,7 @@ public sealed class JobHuntSession(
         await RefreshSearchAsync();
         await RefreshJobsAsync();
         await RefreshApplicationsAsync();
-        if (ApplicantShown is { } shown) await shown();
+        await ShowBoardForAsync(ActiveUserId);
     }
 
     public async Task RefreshUsersAsync()
@@ -310,7 +626,7 @@ public sealed class JobHuntSession(
         Snapshot = Snapshot with
         {
             Jobs = new JobsSnapshot(recommended.Select(JobCard.From).ToList()),
-            Status = Snapshot.Status with { Text = status, SelectedCount = recommended.Count(j => j.SelectedForApply) },
+            Status = StatusWith(Snapshot.Status with { Text = status, SelectedCount = recommended.Count(j => j.SelectedForApply) }),
         };
         await RaiseAsync(SessionSlice.Status);
         await RaiseAsync(SessionSlice.Jobs);
@@ -331,7 +647,7 @@ public sealed class JobHuntSession(
             Settings = new SettingsSnapshot(
                 new SettingsValues(s.SelectedLlmProvider, s.DryRun, s.DailyApplyCap, s.PreflightQuestionScan),
                 LlmProviders.All.Select(p => new ProviderInfo(p.Id, p.DisplayName, keys.HasKey(p.Id))).ToList()),
-            Status = Snapshot.Status with { DryRun = s.DryRun },
+            Status = StatusWith(Snapshot.Status with { DryRun = s.DryRun }),
         };
         await RaiseAsync(SessionSlice.Status);
         await RaiseAsync(SessionSlice.Settings);
@@ -346,24 +662,26 @@ public sealed class JobHuntSession(
     private static Task WriteChosenFileAsync(string path, string content) =>
         ArtifactWriter.WriteTextAsync(Path.GetDirectoryName(path)!, Path.GetFileName(path), content, ChosenFile);
 
-    /// <summary>The file name to offer when exporting the active applicant; null without one.</summary>
-    public async Task<string?> ProfileFileNameAsync()
-    {
-        if (ActiveUserId is not { } id || await profiles.LoadAsync(id) is not { } p) return null;
-        return (p.FullName.Length > 0 ? p.FullName.Replace(' ', '-') : "applicant") + ProfileTransfer.FileExtension;
-    }
+    private static string Bare(string extension) => extension.TrimStart('.');
 
-    public async Task ExportProfileAsync(string path)
+    public async Task ExportProfileAsync()
     {
-        if (ActiveUserId is not { } id) return;
+        if (ActiveUserId is not { } id || await profiles.LoadAsync(id) is not { } p) return;
+        var path = await shell.PickSaveFileAsync("Export this applicant",
+            (p.FullName.Length > 0 ? p.FullName.Replace(' ', '-') : "applicant") + ProfileTransfer.FileExtension,
+            [new FileType("JobHunt profile", Bare(ProfileTransfer.FileExtension)), new FileType("JSON", "json")]);
+        if (path is null) return;
         await WriteChosenFileAsync(path, await profiles.ExportAsync(id));
         log.LogInformation("Profile of user {User} exported to {Path}", id, path);
         await NotifyAsync($"Exported to {Path.GetFileName(path)}.");
     }
 
-    public async Task ImportProfileAsync(string path)
+    public async Task ImportProfileAsync()
     {
         if (await BlockedByHuntAsync("Stop the hunt before importing.")) return;
+        var path = await shell.PickOpenFileAsync("Import an applicant",
+            [new FileType("JobHunt profile", Bare(ProfileTransfer.FileExtension), "json")]);
+        if (path is null) return;
         var imported = await profiles.ImportAsync(await File.ReadAllTextAsync(path));
         log.LogInformation("Profile imported from {Path} as user {User}", path, imported.Id);
         SetActiveUser(imported.Id);
@@ -371,28 +689,31 @@ public sealed class JobHuntSession(
         await NotifyAsync($"Imported {imported.DisplayName} as a new applicant.");
     }
 
-    public static string BackupFileName(DateTime now) => $"jobhunt-{now:yyyy-MM-dd}{DatabaseTransfer.FileExtension}";
-
-    public async Task ExportBackupAsync(string path)
+    public async Task ExportBackupAsync()
     {
+        var path = await shell.PickSaveFileAsync("Export everything JobHunt holds",
+            $"jobhunt-{DateTime.Now:yyyy-MM-dd}{DatabaseTransfer.FileExtension}",
+            [new FileType("JobHunt backup", Bare(DatabaseTransfer.FileExtension))]);
+        if (path is null) return;
         await WriteChosenFileAsync(path, await transfer.ExportAsync());
         log.LogInformation("Database exported to {Path}", path);
         await NotifyAsync($"Exported to {Path.GetFileName(path)}.");
     }
 
-    /// <summary>Reads a backup and rejects a wrong file, before the person is asked to replace everything.</summary>
-    public static async Task<string> ReadBackupAsync(string path)
-    {
-        var json = await File.ReadAllTextAsync(path);
-        DatabaseTransfer.Parse(json);
-        return json;
-    }
-
-    /// <summary>Replaces everything with a backup read by <see cref="ReadBackupAsync"/>. The front
-    /// door asks the person first.</summary>
-    public async Task ImportBackupAsync(string json, string path)
+    /// <summary>Replaces everything with a backup, once the person confirms.</summary>
+    public async Task ImportBackupAsync()
     {
         if (await BlockedByHuntAsync("Stop the hunt before importing a backup.")) return;
+        var path = await shell.PickOpenFileAsync("Import a JobHunt backup",
+            [new FileType("JobHunt backup", Bare(DatabaseTransfer.FileExtension), "json")]);
+        if (path is null) return;
+        var json = await File.ReadAllTextAsync(path);
+        DatabaseTransfer.Parse(json);   // reject a wrong file before asking anything
+        if (!await shell.ConfirmAsync("Import backup",
+                "Importing replaces EVERYTHING in JobHunt (every applicant, their requirements, jobs and application history) with the contents of this backup.\n\n" +
+                "Export a backup of what's here first if you might want it back.\n\nReplace everything?"))
+            return;
+
         await transfer.ImportAsync(json);
         settings.Load();
         log.LogInformation("Database imported from {Path}", path);
