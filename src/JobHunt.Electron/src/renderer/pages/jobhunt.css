@@ -1,0 +1,61 @@
+/* Layout only: every look comes from the kit's controls and the --ma-* tokens. */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.jobhunt-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.jobhunt-split {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.jobhunt-split > .ma-splitter {
+  flex: 1 1 auto;
+}
+
+.jobhunt-panel {
+  height: 100%;
+  min-height: 0;
+}
+
+.jobhunt-view {
+  padding: var(--ma-space-6);
+}
+
+.jobhunt-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.jobhunt-board__placeholder {
+  max-width: 420px;
+  color: var(--ma-muted);
+  text-align: center;
+}
+
+.jobhunt-command-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-8);
+  padding: var(--ma-space-5) var(--ma-space-8);
+  background: var(--ma-chrome);
+  border-top: 1px solid var(--ma-chrome-border);
+}
+
+.jobhunt-command-bar__status {
+  flex: 1 1 auto;
+  min-width: 0;
+}
