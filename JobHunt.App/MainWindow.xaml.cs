@@ -9,16 +9,14 @@ using JobHunt.Core.Boards;
 using JobHunt.Core.Boards.LinkedIn;
 using JobHunt.Core.Data;
 using JobHunt.Core.Hunting;
-using JobHunt.Core.Jobs;
-using JobHunt.Core.Llm;
 using JobHunt.Core.Profile;
+using JobHunt.Core.Session;
 using JobHunt.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Microsoft.Win32;
-using MindAttic.Export.Artifacts;
 
 namespace JobHunt.App;
 
@@ -37,16 +35,13 @@ public partial class MainWindow : Window
     };
 
     private readonly JobHuntPaths paths = App.Services.GetRequiredService<JobHuntPaths>();
-    private readonly JobStore jobs = App.Services.GetRequiredService<JobStore>();
     private readonly ProfileStore profiles = App.Services.GetRequiredService<ProfileStore>();
     private readonly SearchStore searches = App.Services.GetRequiredService<SearchStore>();
     private readonly SettingsStore settings = App.Services.GetRequiredService<SettingsStore>();
-    private bool watchingSettings;
-    private readonly ByokKeys keys = App.Services.GetRequiredService<ByokKeys>();
     private readonly BoardPasswords passwords = App.Services.GetRequiredService<BoardPasswords>();
-    private readonly DatabaseTransfer transfer = App.Services.GetRequiredService<DatabaseTransfer>();
     private readonly HuntRunner hunter = App.Services.GetRequiredService<HuntRunner>();
     private readonly JobBoardRegistry boardRegistry = App.Services.GetRequiredService<JobBoardRegistry>();
+    private readonly JobHuntSession session = App.Services.GetRequiredService<JobHuntSession>();
     private readonly ILogger<MainWindow> log = App.Services.GetRequiredService<ILogger<MainWindow>>();
 
     /// <summary>Whichever board the pane on the right is currently showing for the active
@@ -80,21 +75,19 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, BoardPane> panes = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The live job-board page for the active applicant, for the search and apply engines.
-    /// Always <see cref="panes"/>[<see cref="activeBoardId"/>]'s own — never assigned except by
+    /// Always <see cref="panes"/>[<see cref="JobHuntSession.ActiveBoardId"/>]'s own — never assigned except by
     /// <see cref="SwapBoardAsync"/>, so every other method can keep reading it as a plain field.</summary>
     private IBrowserSurface? boardSurface;
     private WebView2? boardView;
     private int? boardUserId;
-    private string activeBoardId = LinkedInJobBoard.BoardId;
     private int selectedCount;
     private CancellationTokenSource? huntCts;
     /// <summary>True from the moment a hunt is asked for (sign-in included) until it has fully ended —
     /// the lock that keeps a second hunt, an applicant switch, or an import from pulling the page
     /// out from under it.</summary>
-    private bool huntBusy;
-    private bool Hunting => huntBusy;
+    private bool Hunting => session.Hunting;
 
-    private int? ActiveUserId => settings.Current.ActiveProfileId;
+    private int? ActiveUserId => session.ActiveUserId;
 
     public MainWindow()
     {
@@ -105,6 +98,9 @@ public partial class MainWindow : Window
             sessionRecording.Dispose();   // final write of the session recording to Downloads
             observation.Dispose();        // leave the instance registry
         };
+        session.Changed += OnSessionChangedAsync;
+        session.Notice += (text, error) => ToastAsync(text, error);
+        session.ApplicantShown += () => ShowBoardForAsync(ActiveUserId);
         ApplyDryRunBadge();
         UpdateBoardTabs();
         _ = InitializePanelAsync();
@@ -168,8 +164,8 @@ public partial class MainWindow : Window
     /// down, since each one belongs to that applicant's own browser profile.</summary>
     private async Task<bool> SwapBoardAsync(int? userId, string? requestedBoardId = null)
     {
-        var targetBoardId = requestedBoardId ?? activeBoardId;
-        if (userId == boardUserId && targetBoardId == activeBoardId && (boardView != null || userId is null)) return false;
+        var targetBoardId = requestedBoardId ?? session.ActiveBoardId;
+        if (userId == boardUserId && targetBoardId == session.ActiveBoardId && (boardView != null || userId is null)) return false;
 
         if (userId != boardUserId)
         {
@@ -181,10 +177,9 @@ public partial class MainWindow : Window
             panes.Clear();
         }
         boardUserId = userId;
-        activeBoardId = targetBoardId;
-        board = boardRegistry.Get(activeBoardId);
-        boardSignIn = App.Services.GetRequiredKeyedService<IBoardSignIn>(activeBoardId);
-        boardSignedIn = null;
+        session.SelectBoard(targetBoardId);
+        board = boardRegistry.Get(session.ActiveBoardId);
+        boardSignIn = App.Services.GetRequiredKeyedService<IBoardSignIn>(session.ActiveBoardId);
         boardView = null;
         boardSurface = null;
         UpdateBoardTabs();
@@ -194,7 +189,7 @@ public partial class MainWindow : Window
 
         foreach (var other in panes.Values) other.View.Visibility = Visibility.Collapsed;
 
-        if (panes.TryGetValue(activeBoardId, out var existing))
+        if (panes.TryGetValue(session.ActiveBoardId, out var existing))
         {
             existing.View.Visibility = Visibility.Visible;
             boardView = existing.View;
@@ -251,8 +246,8 @@ public partial class MainWindow : Window
 
         // Always-on session recording of this board pane (the surface above already installed the
         // toolkit the recorder needs).
-        await sessionRecording.AttachAsync(activeBoardId, view.CoreWebView2, installToolkit: false);
-        panes[activeBoardId] = new BoardPane { View = view, Surface = surface };
+        await sessionRecording.AttachAsync(session.ActiveBoardId, view.CoreWebView2, installToolkit: false);
+        panes[session.ActiveBoardId] = new BoardPane { View = view, Surface = surface };
 
         // Tell the Applicant tab whether this pane is signed in, every time it lands on a page —
         // that's how a Google/Apple sign-in done by hand shows up as "Signed in". Also keeps the
@@ -276,7 +271,7 @@ public partial class MainWindow : Window
         BoardTabs.Children.Clear();
         foreach (var b in boardRegistry.All)
         {
-            var isActive = b.Id == activeBoardId;
+            var isActive = b.Id == session.ActiveBoardId;
             var tab = new System.Windows.Controls.Button
             {
                 Content = b.DisplayName,
@@ -348,51 +343,29 @@ public partial class MainWindow : Window
             switch (action)
             {
                 case "ready":
-                    await EnsureActiveUserIsValidAsync();
-                    if (!watchingSettings)
-                    {
-                        // Saves in MindAttic.Vault.Desktop reach the panel and the dry-run badge right away.
-                        watchingSettings = true;
-                        settings.Changed += _ => Dispatcher.BeginInvoke(async () => await PushSettingsAsync());
-                        settings.Watch();
-                    }
-                    await PushSettingsAsync();
-                    await PushEverythingForActiveUserAsync();
+                    // Also watches the settings: saves in MindAttic.Vault.Desktop reach the panel and the dry-run badge right away.
+                    await session.StartAsync();
                     break;
 
                 // applicants
                 case "switchUser":
-                    await SwitchUserAsync(msg!["id"]!.GetValue<int>());
+                    await session.SwitchUserAsync(msg!["id"]!.GetValue<int>());
                     break;
                 case "saveProfile":
-                    await SaveProfileAsync(msg!["profile"]!);
+                    await session.SaveProfileAsync(WithoutNulls(msg!["profile"]!).Deserialize<UserProfile>(Json)
+                        ?? throw new InvalidOperationException("The form sent no profile."));
                     break;
                 case "deleteUser":
                     await DeleteUserAsync(msg!["id"]!.GetValue<int>());
                     break;
                 case "restoreUser":
-                    if (Hunting) { await ToastAsync("Stop the hunt before restoring an applicant.", error: true); break; }
-                    var restored = msg!["id"]!.GetValue<int>();
-                    await profiles.RestoreAsync(restored);
-                    log.LogInformation("Applicant {User} restored", restored);
-                    if (ActiveUserId is null) { SetActiveUser(restored); await PushEverythingForActiveUserAsync(); }
-                    else await PushUsersAsync();
-                    await ToastAsync("Applicant restored.");
+                    await session.RestoreUserAsync(msg!["id"]!.GetValue<int>());
                     break;
                 case "saveBoardPassword":
-                    SaveBoardPassword(msg!["boardId"]!.GetValue<string>(), msg["password"]!.GetValue<string>());
-                    await PushProfileAsync();
-                    await ToastAsync("Password saved, encrypted to your Windows account.");
+                    await session.SaveBoardPasswordAsync(msg!["boardId"]!.GetValue<string>(), msg["password"]!.GetValue<string>());
                     break;
                 case "forgetBoardPassword":
-                    if (ActiveUserId is { } forgetFor)
-                    {
-                        var forgetBoardId = msg!["boardId"]!.GetValue<string>();
-                        passwords.Clear(forgetFor, forgetBoardId);
-                        log.LogInformation("Forgot the {Board} password for user {User}", forgetBoardId, forgetFor);
-                    }
-                    await PushProfileAsync();
-                    await ToastAsync("Password forgotten.");
+                    await session.ForgetBoardPasswordAsync(msg!["boardId"]!.GetValue<string>());
                     break;
                 case "openSignIn":
                     if (Hunting) { await ToastAsync($"The hunt is using the {board.DisplayName} pane. Stop it first.", error: true); break; }
@@ -433,13 +406,9 @@ public partial class MainWindow : Window
 
                 // best fits
                 case "select":
-                    if (ActiveUserId is not { } selectFor) break;
                     // A selection made while another applicant was showing is not this applicant's.
-                    if (msg!["userId"]?.GetValue<int>() is { } madeFor && madeFor != selectFor) break;
-                    var ids = msg["jobIds"]!.AsArray().Select(n => n!.GetValue<int>()).ToList();
-                    var selected = await jobs.SetSelectedAsync(selectFor, ids);
-                    log.LogInformation("User {User} has {Count} job(s) selected to apply to", selectFor, selected);
-                    SetSelectedCount(selected);
+                    await session.SelectAsync(msg!["userId"]?.GetValue<int>(),
+                        msg["jobIds"]!.AsArray().Select(n => n!.GetValue<int>()).ToList());
                     break;
                 case "openDocument":
                     OpenDocument(msg!["path"]!.GetValue<string>());
@@ -462,14 +431,14 @@ public partial class MainWindow : Window
                     await ExportProfileAsync();
                     break;
                 case "importProfile":
-                    if (Hunting) { await ToastAsync("Stop the hunt before importing.", error: true); break; }
+                    if (await session.BlockedByHuntAsync("Stop the hunt before importing.")) break;
                     await ImportProfileAsync();
                     break;
                 case "exportBackup":
                     await ExportBackupAsync();
                     break;
                 case "importBackup":
-                    if (Hunting) { await ToastAsync("Stop the hunt before importing a backup.", error: true); break; }
+                    if (await session.BlockedByHuntAsync("Stop the hunt before importing a backup.")) break;
                     await ImportBackupAsync();
                     break;
             }
@@ -514,64 +483,55 @@ public partial class MainWindow : Window
 
     private Task ToastAsync(string text, bool error = false) => PostAsync(new { type = "toast", text, error });
 
-    // ── applicants ─────────────────────────────────────────────────────────────────────────────
+    // ── session ────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Falls back to the first applicant when the saved active one is gone or deleted.</summary>
-    private async Task EnsureActiveUserIsValidAsync()
+    /// <summary>Posts the part of the session that changed, as the panel expects it.</summary>
+    private async Task OnSessionChangedAsync(SessionSlice slice)
     {
-        var users = await profiles.ListAsync();
-        if (ActiveUserId is { } id && users.Any(u => u.Id == id)) return;
-        SetActiveUser(users.FirstOrDefault()?.Id);
-    }
-
-    private void SetActiveUser(int? id)
-    {
-        var s = settings.Current;
-        if (s.ActiveProfileId == id) return;
-        s.ActiveProfileId = id;
-        settings.Save(s);
-        log.LogInformation("Active applicant is now {User}", id?.ToString() ?? "none");
-    }
-
-    private async Task SwitchUserAsync(int id)
-    {
-        if (Hunting) { await ToastAsync("Stop the hunt before switching applicants.", error: true); await PushUsersAsync(); return; }
-        if ((await profiles.ListAsync()).All(u => u.Id != id)) return;
-        SetActiveUser(id);
-        await PushEverythingForActiveUserAsync();
-    }
-
-    private async Task PushEverythingForActiveUserAsync()
-    {
-        await PushUsersAsync();
-        await PushProfileAsync();
-        await PushSearchAsync();
-        await PushJobsAsync();
-        await PushApplicationLogAsync();
-        await ShowBoardForAsync(ActiveUserId);
-    }
-
-    private async Task PushUsersAsync()
-    {
-        var all = await profiles.ListAsync(includeDeleted: true);
-        await PostAsync(new
+        if (!Dispatcher.CheckAccess())
         {
-            type = "users",
-            activeId = ActiveUserId,
-            users = all.Where(u => !u.IsDeleted),
-            deleted = all.Where(u => u.IsDeleted),
-        });
+            await Dispatcher.InvokeAsync(() => OnSessionChangedAsync(slice)).Task.Unwrap();
+            return;
+        }
+        var snap = session.Snapshot;
+        switch (slice)
+        {
+            case SessionSlice.Users:
+                await PostAsync(new { type = "users", activeId = snap.Users.ActiveId, users = snap.Users.Users, deleted = snap.Users.Deleted });
+                break;
+            case SessionSlice.Profile:
+                await PostAsync(new { type = "profile", profile = snap.Profile.Profile, passwordSaved = snap.Profile.PasswordSaved, boards = snap.Profile.Boards });
+                break;
+            case SessionSlice.Boards:
+                await PostAsync(new { type = "boardStatus", boardId = snap.Board.BoardId, signedIn = snap.Board.SignedIn });
+                break;
+            case SessionSlice.Search:
+                await PostAsync(new { type = "search", search = snap.Search.Search, preview = snap.Search.Preview });
+                break;
+            case SessionSlice.Jobs:
+                await PostAsync(new { type = "jobs", jobs = snap.Jobs.Jobs });
+                break;
+            case SessionSlice.Applications:
+                await PostAsync(new { type = "applications", applications = snap.Applications.Applications });
+                break;
+            case SessionSlice.Settings:
+                await PostAsync(new { type = "settings", settings = snap.Settings.Settings, providers = snap.Settings.Providers });
+                break;
+            case SessionSlice.Status:
+                StatusText.Text = snap.Status.Text;
+                SetSelectedCount(snap.Status.SelectedCount);
+                ApplyDryRunBadge();
+                break;
+        }
     }
-
-    /// <summary>Last known signed-in state of the active applicant's pane (null until checked).</summary>
-    private bool? boardSignedIn;
 
     private async Task PushBoardStatusAsync(IBrowserSurface surface)
     {
         if (!ReferenceEquals(surface, boardSurface) || Hunting) return;   // a replaced pane, or the hunt owns it
-        try { boardSignedIn = await IsBoardSignedInAsync(surface); }
+        bool signedIn;
+        try { signedIn = await IsBoardSignedInAsync(surface); }
         catch (Exception ex) { log.LogDebug(ex, "Couldn't read the pane's sign-in state"); return; }
-        await PostAsync(new { type = "boardStatus", boardId = board.Id, signedIn = boardSignedIn });
+        await session.SetBoardSignedInAsync(signedIn);
     }
 
     /// <summary>
@@ -590,179 +550,39 @@ public partial class MainWindow : Window
         return await boardSignIn.IsSignedInAsync(surface, CancellationToken.None);
     }
 
-    private async Task PushProfileAsync()
-    {
-        var user = ActiveUserId is { } id ? await profiles.LoadAsync(id) : null;
-        await PostAsync(new
-        {
-            type = "profile",
-            profile = user,
-            passwordSaved = user is null ? new Dictionary<string, bool>()
-                : boardRegistry.All.ToDictionary(b => b.Id, b => passwords.Has(user.Id, b.Id)),
-            boards = boardRegistry.All.Select(b => new { id = b.Id, name = b.DisplayName, signInUrl = b.SignInUrl }),
-        });
-        await PostAsync(new { type = "boardStatus", boardId = board.Id, signedIn = boardSignedIn });
-    }
-
-    private async Task SaveProfileAsync(JsonNode node)
-    {
-        var incoming = WithoutNulls(node).Deserialize<UserProfile>(Json) ?? throw new InvalidOperationException("The form sent no profile.");
-        var isNew = incoming.Id == 0;
-        if (isNew && Hunting) { await ToastAsync("Stop the hunt before adding an applicant.", error: true); return; }
-        if (!isNew && incoming.Id != ActiveUserId)
-        {
-            // The form was for someone who is no longer the active applicant — don't save it onto them silently.
-            await ToastAsync("That form was for a different applicant. Nothing was saved; the current applicant is shown.", error: true);
-            await PushProfileAsync();
-            return;
-        }
-        var saved = await profiles.SaveAsync(incoming);
-        if (isNew) log.LogInformation("Applicant {User} added", saved.Id);
-        else log.LogInformation("Applicant {User} saved", saved.Id);
-        if (isNew) SetActiveUser(saved.Id);
-        await ToastAsync(isNew ? $"Applicant {saved.DisplayName} added." : "Applicant saved.");
-        if (isNew) await PushEverythingForActiveUserAsync();
-        else
-        {
-            await PushUsersAsync();
-            await PushProfileAsync();
-        }
-    }
-
     private async Task DeleteUserAsync(int id)
     {
-        if (Hunting) { await ToastAsync("Stop the hunt before deleting an applicant.", error: true); return; }
-        var user = await profiles.LoadAsync(id);
+        if (await session.BlockedByHuntAsync("Stop the hunt before deleting an applicant.")) return;
+        var user = await session.LoadUserAsync(id);
         if (user is null) return;
         var confirm = MessageBox.Show(this,
             $"Delete {user.DisplayName}?\n\nTheir profile, job requirements, jobs and application history are kept, hidden, and can be restored from Settings.",
             "Delete applicant", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
         if (confirm != MessageBoxResult.OK) return;
-
-        await profiles.DeleteAsync(id);
-        log.LogInformation("Applicant {User} deleted", id);
-        if (ActiveUserId == id) SetActiveUser((await profiles.ListAsync()).FirstOrDefault()?.Id);
-        await PushEverythingForActiveUserAsync();
-        await ToastAsync($"{user.DisplayName} deleted. Restore them from Settings if you need to.");
-    }
-
-    private void SaveBoardPassword(string boardId, string password)
-    {
-        if (ActiveUserId is not { } id) throw new InvalidOperationException("Save the applicant before adding a password.");
-        passwords.Set(id, boardId, password);
-        log.LogInformation("Saved a {Board} password for user {User}", boardId, id);
+        await session.DeleteUserAsync(id);
     }
 
     // ── job requirements ───────────────────────────────────────────────────────────────────────
 
-    private async Task PushSearchAsync()
-    {
-        var user = ActiveUserId is { } id ? await profiles.LoadAsync(id) : null;
-        var search = user is null ? null : await searches.GetOrCreatePrimaryAsync(user);
-        await PostAsync(new { type = "search", search, preview = search is null ? null : PreviewUrls(search) });
-    }
-
-    private async Task SaveSearchAsync(JsonNode node, bool preview, bool quiet = false)
-    {
-        if (ActiveUserId is not { } userId) return;
-        var search = WithoutNulls(node).Deserialize<SearchProfile>(Json) ?? throw new InvalidOperationException("The form sent no requirements.");
-        if (node["userProfileId"]?.GetValue<int>() is { } formFor && formFor != 0 && formFor != userId)
-        {
-            await ToastAsync("That form was for a different applicant. Nothing was saved; the current requirements are shown.", error: true);
-            await PushSearchAsync();
-            return;
-        }
-        search.UserProfileId = userId;
-        search.SearchTerms = search.SearchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().ToList();
-        var saved = await searches.SaveAsync(search);
-        log.LogInformation("Job requirements saved for user {User}: {Terms}", userId, string.Join(", ", saved.SearchTerms));
-        await PostAsync(new { type = "search", search = saved, preview = PreviewUrls(saved) });
-
-        if (preview && Hunting)
-            await ToastAsync($"Saved. The hunt is using the {board.DisplayName} pane; preview it once the hunt stops.", error: true);
-        else if (preview && boardView?.CoreWebView2 is null)
-            await ToastAsync($"{board.DisplayName} is still loading. Try again in a moment.", error: true);
-        else if (preview && saved.SearchTerms.Count > 0)
-        {
-            boardView?.CoreWebView2?.Navigate(board.BuildSearchUrl(saved.SearchTerms[0], saved.Filters));
-            await ToastAsync($"Showing \"{saved.SearchTerms[0]}\" on {board.DisplayName}.");
-        }
-        else if (!preview && !quiet) await ToastAsync("Job requirements saved.");
-    }
-
-    private object PreviewUrls(SearchProfile search) =>
-        search.SearchTerms.Select(t => new { term = t, url = board.BuildSearchUrl(t, search.Filters) });
-
-    // ── best fits and the application log ──────────────────────────────────────────────────────
-
-    private async Task PushJobsAsync()
-    {
-        var recommended = ActiveUserId is { } id ? await jobs.RecommendationsAsync(id) : [];
-        SetSelectedCount(recommended.Count(j => j.SelectedForApply));
-        StatusText.Text = ActiveUserId is null ? "Add an applicant to get started."
-            : recommended.Count == 0 ? $"No best fits yet. Set your job requirements, and sign in to {board.DisplayName} on the right."
-            : $"{recommended.Count} best fits";
-        await PostAsync(new { type = "jobs", jobs = recommended.Select(JobCard.From) });
-    }
-
-    private async Task PushApplicationLogAsync()
-    {
-        var applications = ActiveUserId is { } id ? await jobs.ApplicationLogAsync(id) : [];
-        await PostAsync(new
-        {
-            type = "applications",
-            applications = applications.Select(a => new
-            {
-                a.Id, a.AppliedAt, a.IsDryRun, a.Method, a.Outcome, a.OutcomeUpdatedAt,
-                job = new { a.JobPosting.Title, a.JobPosting.Company, a.JobPosting.Url },
-                events = a.Events.OrderBy(e => e.At).Select(e => new { e.At, e.Outcome, e.Source, e.Note }),
-                a.RunLog,
-            }),
-        });
-    }
-
-    // ── settings ───────────────────────────────────────────────────────────────────────────────
-
-    private Task PushSettingsAsync()
-    {
-        var s = settings.Current;
-        ApplyDryRunBadge();
-        return PostAsync(new
-        {
-            type = "settings",
-            settings = new { s.SelectedLlmProvider, s.DryRun, s.DailyApplyCap, s.PreflightQuestionScan },
-            providers = LlmProviders.All.Select(p => new
-            {
-                p.Id, p.DisplayName,
-                hasKey = keys.HasKey(p.Id),
-            }),
-        });
-    }
-
+    private Task SaveSearchAsync(JsonNode node, bool preview, bool quiet = false) =>
+        session.SaveSearchAsync(
+            WithoutNulls(node).Deserialize<SearchProfile>(Json) ?? throw new InvalidOperationException("The form sent no requirements."),
+            preview, quiet,
+            boardView?.CoreWebView2 is { } pane ? pane.Navigate : null);
 
     // ── import / export ────────────────────────────────────────────────────────────────────────
 
-    // A Save-dialog path is exact and the dialog already confirmed any overwrite.
-    private static readonly ArtifactOptions ChosenFile = new() { Existing = ExistingArtifact.Overwrite, SanitizeName = false };
-
-    /// <summary>UTF-8 (no BOM), written atomically through MindAttic.Export.</summary>
-    private static Task WriteChosenFileAsync(string path, string content) =>
-        ArtifactWriter.WriteTextAsync(Path.GetDirectoryName(path)!, Path.GetFileName(path), content, ChosenFile);
-
     private async Task ExportProfileAsync()
     {
-        if (ActiveUserId is not { } id) return;
-        var p = await profiles.LoadAsync(id);
+        if (await session.ProfileFileNameAsync() is not { } fileName) return;
         var dialog = new SaveFileDialog
         {
             Title = "Export this applicant",
-            FileName = (p!.FullName.Length > 0 ? p.FullName.Replace(' ', '-') : "applicant") + ProfileTransfer.FileExtension,
+            FileName = fileName,
             Filter = $"JobHunt profile (*{ProfileTransfer.FileExtension})|*{ProfileTransfer.FileExtension}|JSON (*.json)|*.json",
         };
         if (dialog.ShowDialog(this) != true) return;
-        await WriteChosenFileAsync(dialog.FileName, await profiles.ExportAsync(id));
-        log.LogInformation("Profile of user {User} exported to {Path}", id, dialog.FileName);
-        await ToastAsync($"Exported to {Path.GetFileName(dialog.FileName)}.");
+        await session.ExportProfileAsync(dialog.FileName);
     }
 
     private async Task ImportProfileAsync()
@@ -773,11 +593,7 @@ public partial class MainWindow : Window
             Filter = $"JobHunt profile (*{ProfileTransfer.FileExtension};*.json)|*{ProfileTransfer.FileExtension};*.json",
         };
         if (dialog.ShowDialog(this) != true) return;
-        var imported = await profiles.ImportAsync(await File.ReadAllTextAsync(dialog.FileName));
-        log.LogInformation("Profile imported from {Path} as user {User}", dialog.FileName, imported.Id);
-        SetActiveUser(imported.Id);
-        await PushEverythingForActiveUserAsync();
-        await ToastAsync($"Imported {imported.DisplayName} as a new applicant.");
+        await session.ImportProfileAsync(dialog.FileName);
     }
 
     private async Task ExportBackupAsync()
@@ -785,13 +601,11 @@ public partial class MainWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Export everything JobHunt holds",
-            FileName = $"jobhunt-{DateTime.Now:yyyy-MM-dd}{DatabaseTransfer.FileExtension}",
+            FileName = JobHuntSession.BackupFileName(DateTime.Now),
             Filter = $"JobHunt backup (*{DatabaseTransfer.FileExtension})|*{DatabaseTransfer.FileExtension}",
         };
         if (dialog.ShowDialog(this) != true) return;
-        await WriteChosenFileAsync(dialog.FileName, await transfer.ExportAsync());
-        log.LogInformation("Database exported to {Path}", dialog.FileName);
-        await ToastAsync($"Exported to {Path.GetFileName(dialog.FileName)}.");
+        await session.ExportBackupAsync(dialog.FileName);
     }
 
     private async Task ImportBackupAsync()
@@ -802,20 +616,13 @@ public partial class MainWindow : Window
             Filter = $"JobHunt backup (*{DatabaseTransfer.FileExtension};*.json)|*{DatabaseTransfer.FileExtension};*.json",
         };
         if (dialog.ShowDialog(this) != true) return;
-        var json = await File.ReadAllTextAsync(dialog.FileName);
-        DatabaseTransfer.Parse(json);   // reject a wrong file before asking anything
+        var json = await JobHuntSession.ReadBackupAsync(dialog.FileName);   // rejects a wrong file before asking anything
         var confirm = MessageBox.Show(this,
             "Importing replaces EVERYTHING in JobHunt (every applicant, their requirements, jobs and application history) with the contents of this backup.\n\n" +
             "Export a backup of what's here first if you might want it back.\n\nReplace everything?",
             "Import backup", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
         if (confirm != MessageBoxResult.OK) return;
-
-        await transfer.ImportAsync(json);
-        settings.Load();
-        log.LogInformation("Database imported from {Path}", dialog.FileName);
-        await PushSettingsAsync();
-        await PushEverythingForActiveUserAsync();
-        await ToastAsync("Backup imported. Saved job-site passwords belong to the old applicants, so enter them again.");
+        await session.ImportBackupAsync(json, dialog.FileName);
     }
 
     // ── hunting ────────────────────────────────────────────────────────────────────────────────
@@ -838,7 +645,7 @@ public partial class MainWindow : Window
         if (Hunting) return;
         if (ActiveUserId is not { } userId) { await ToastAsync("Add an applicant first.", error: true); return; }
         if (boardSurface is null) { await ToastAsync($"{board.DisplayName} is still loading. Try again in a moment.", error: true); return; }
-        huntBusy = true;          // taken before sign-in: that can take seconds, and nothing may start meanwhile
+        session.Hunting = true;   // taken before sign-in: that can take seconds, and nothing may start meanwhile
         UpdateHuntButton();
         try { await HuntAsync(userId, boardSurface); }
         catch (Exception ex)
@@ -848,7 +655,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            huntBusy = false;
+            session.Hunting = false;
             UpdateHuntButton();
             await PostAsync(new { type = "hunt", running = false });   // the panel can never be left locked
         }
@@ -890,18 +697,18 @@ public partial class MainWindow : Window
         var lastPushedSeen = 0;
         var progress = new Progress<HuntProgress>(async p =>
         {
-            StatusText.Text = p.Message;
+            await session.SetStatusAsync(p.Message);
             await PostAsync(new { type = "hunt", running = true, message = p.Message, p.Seen, p.New, p.Recommended });
-            if (p.Seen - lastPushedSeen >= 5) { lastPushedSeen = p.Seen; await PushJobsAsync(); }
+            if (p.Seen - lastPushedSeen >= 5) { lastPushedSeen = p.Seen; await session.RefreshJobsAsync(); }
         });
 
         try
         {
             var pacer = new RandomPacer(() => (settings.Current.MinActionDelayMs, settings.Current.MaxActionDelayMs));
             var summary = await hunter.RunAsync(user, search, searchable, surface, pacer, progress, cts.Token);
-            await PushJobsAsync();
-            await PushSearchAsync();
-            StatusText.Text = summary.Message;
+            await session.RefreshJobsAsync();
+            await session.RefreshSearchAsync();
+            await session.SetStatusAsync(summary.Message);
             await PostAsync(new { type = "hunt", running = false, message = summary.Message, summary.Seen, summary.New, summary.Recommended,
                                   showBestFits = summary.Recommended > 0 });
             await ToastAsync(summary.Message, error: summary.Stop is HuntStop.Challenge or HuntStop.SignedOut or HuntStop.Unrecognized or HuntStop.Failed);
@@ -945,35 +752,5 @@ public partial class MainWindow : Window
         if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
             return;
         Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
-    }
-}
-
-/// <summary>What a best-fit card shows.</summary>
-internal static class JobCard
-{
-    public static object From(JobPosting j) => new
-    {
-        j.Id, j.Title, j.Company, j.Location, j.Url, j.Score, j.Status, j.SelectedForApply,
-        workplace = j.Workplace, employmentType = j.EmploymentType,
-        duration = j.ContractDurationText.Length > 0 ? j.ContractDurationText
-            : j.ContractMonths is { } m ? $"{m} months" : "",
-        salary = SalaryText(j),
-        j.PlainDescription, j.Highlights, j.RedFlags, j.TechStack, j.Evidence,
-        breakdown = j.ScoreBreakdown,
-        j.ResumePath, j.CoverLetterPath,
-        resumeExists = j.ResumePath.Length > 0 && File.Exists(j.ResumePath),
-        coverLetterExists = j.CoverLetterPath.Length > 0 && File.Exists(j.CoverLetterPath),
-        j.PostedAt, j.ApplicantCount,
-    };
-
-    private static string SalaryText(JobPosting j)
-    {
-        if (j.SalaryText.Length > 0) return j.SalaryText;
-        if (j.SalaryMin is null && j.SalaryMax is null) return "";
-        var unit = j.SalaryPeriod switch { PayPeriod.Hour => "/hr", PayPeriod.Day => "/day", PayPeriod.Week => "/wk", PayPeriod.Month => "/mo", _ => "/yr" };
-        string Fmt(decimal? v) => v is null ? "?" : v >= 1000 ? $"${v / 1000:0.#}k" : $"${v:0}";
-        return j.SalaryMin == j.SalaryMax || j.SalaryMin is null || j.SalaryMax is null
-            ? Fmt(j.SalaryMax ?? j.SalaryMin) + unit
-            : $"{Fmt(j.SalaryMin)}–{Fmt(j.SalaryMax)}{unit}";
     }
 }

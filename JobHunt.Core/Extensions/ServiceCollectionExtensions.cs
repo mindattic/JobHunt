@@ -8,6 +8,7 @@ using JobHunt.Core.Jobs;
 using JobHunt.Core.Llm;
 using JobHunt.Core.Profile;
 using JobHunt.Core.Scoring;
+using JobHunt.Core.Session;
 using JobHunt.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +65,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<LegionClient>(),
             () => sp.GetRequiredService<SettingsStore>().Current.SelectedLlmProvider,
             sp.GetRequiredService<ILogger<LegionJobHuntLlm>>()));
+
+        services.AddSingleton<JobHuntSession>();
 
         return services;
     }
