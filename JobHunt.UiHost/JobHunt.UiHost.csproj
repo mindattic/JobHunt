@@ -10,6 +10,8 @@
     <IsPackable>false</IsPackable>
     <!-- Whole-number versioning: major-only bumps (1.0.0 -> 2.0.0 -> 3.0.0). Minor/patch stay 0. -->
     <Version>1.0.0</Version>
+    <ElectronApp>$(MSBuildProjectDirectory)\..\src\JobHunt.Electron</ElectronApp>
+    <ContractGenerator>$(ElectronApp)\node_modules\@mindattic\electron-bridge\bin\mindattic-contract.mjs</ContractGenerator>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,5 +22,17 @@
   <ItemGroup>
     <ProjectReference Include="..\JobHunt.Core\JobHunt.Core.csproj" />
   </ItemGroup>
+
+  <!-- Contract\*.g.cs are generated from the Electron app's contract.ts (mindattic-contract) before each build. -->
+  <Target Name="GenerateContract" BeforeTargets="BeforeBuild" Inputs="$(ElectronApp)\contract.ts;$(ElectronApp)\contract.core.g.ts" Outputs="Contract\JobHunt.Contract.g.cs;Contract\JobHunt.Methods.g.cs">
+    <Error Condition="!Exists('$(ContractGenerator)')" Text="Run npm install in $(ElectronApp) first: the contract is generated with its mindattic-contract." />
+    <Exec Command="node &quot;$(ContractGenerator)&quot; &quot;$(ElectronApp)\contract.ts&quot; --out Contract" />
+  </Target>
+
+  <Target Name="IncludeGeneratedContract" AfterTargets="GenerateContract">
+    <ItemGroup>
+      <Compile Include="Contract\*.g.cs" Exclude="@(Compile)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

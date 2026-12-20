@@ -1,0 +1,171 @@
+import { defineContract, t } from "@mindattic/electron-bridge/contract";
+import {
+  applicationsSnapshot,
+  boardStatusSnapshot,
+  huntSnapshot,
+  jobsSnapshot,
+  profileSnapshot,
+  searchProfile,
+  searchSnapshot,
+  settingsSnapshot,
+  statusSnapshot,
+  userProfile,
+  usersSnapshot,
+} from "./contract.core.g";
+
+/** The answer of a method that has nothing to return. */
+const done = t.object({}).named("Done");
+
+const userId = t.object({ id: t.integer().describe("An applicant's id.") }).named("UserIdParams");
+const boardId = t.object({ boardId: t.string().describe("A job board's id, e.g. linkedin.") }).named("BoardIdParams");
+const optionalBoardId = t.object({
+  boardId: t.optional(t.string().describe("A job board's id; left out means the board being shown.")),
+}).named("OptionalBoardIdParams");
+
+/**
+ * A request to Electron's main process. The Bridge protocol has no host-to-client call, so the UiHost publishes the
+ * event with a fresh id and main answers jobhunt.main.reply with that id (JH-T110; M.COMP-T716 replaces this).
+ */
+const mainRequest = <P extends ReturnType<typeof t.object>>(params: P) =>
+  t.object({ id: t.string().describe("Echoed back in jobhunt.main.reply."), params });
+
+const fileFilter = t.object({ name: t.string(), extensions: t.array(t.string()) }).named("FileFilter");
+
+/**
+ * The one contract both sides are typed by: the renderer's host hooks and JobHunt.UiHost's methods. Each method
+ * replaces a panel message or native button of the WPF app (docs/ELECTRON-PORT.md); a failed action is the call's
+ * error, and the session has already said why through jobhunt.toast where it could. Profiles and requirements are
+ * JobHunt.Core's own shapes, generated into contract.core.g.ts by tools/contract-schemas.cs.
+ */
+export default defineContract({
+  name: "JobHunt",
+  namespace: "JobHunt.Contract",
+  methods: {
+    "jobhunt.users.switch": { params: userId, result: done, description: "Makes the applicant the active one." },
+    "jobhunt.users.delete": { params: userId, result: done, description: "Hides the applicant; Settings can restore them." },
+    "jobhunt.users.restore": { params: userId, result: done, description: "Brings a deleted applicant back." },
+    "jobhunt.profile.save": {
+      params: t.object({ profile: userProfile }),
+      result: done,
+      description: "Saves the active applicant's profile.",
+    },
+    "jobhunt.profile.export": { params: t.object({}), result: done, description: "Saves the profile to a file the person picks." },
+    "jobhunt.profile.import": { params: t.object({}), result: done, description: "Reads a profile from a file the person picks." },
+
+    "jobhunt.boards.show": { params: boardId, result: done, description: "Shows the board's view for the active applicant." },
+    "jobhunt.boards.savePassword": {
+      params: t.object({ boardId: t.string(), password: t.string() }),
+      result: done,
+      description: "Keeps the board password, encrypted outside the database.",
+    },
+    "jobhunt.boards.forgetPassword": { params: boardId, result: done, description: "Deletes the saved board password." },
+    "jobhunt.boards.openSignIn": { params: optionalBoardId, result: done, description: "Shows the board's sign-in page." },
+    "jobhunt.boards.signIn": { params: optionalBoardId, result: done, description: "Signs in with the saved password now." },
+    "jobhunt.boards.openPosting": {
+      params: t.object({ url: t.string() }),
+      result: done,
+      description: "Shows a job posting in the board view.",
+    },
+
+    "jobhunt.search.save": {
+      params: t.object({ search: searchProfile }),
+      result: done,
+      description: "Saves the active applicant's job requirements.",
+    },
+    "jobhunt.search.preview": {
+      params: t.object({ search: searchProfile }),
+      result: done,
+      description: "Saves the requirements and publishes the board search each keyword runs (jobhunt.search).",
+    },
+    "jobhunt.hunt.start": {
+      params: t.object({ search: t.optional(searchProfile) }),
+      result: done,
+      description: "Starts a hunt. With requirements, saves them first (Save & hunt); without, the Hunt button.",
+    },
+    "jobhunt.hunt.stop": { params: t.object({}), result: done, description: "Stops the running hunt." },
+
+    "jobhunt.jobs.select": {
+      params: t.object({
+        userId: t.optional(t.integer().describe("The applicant the jobs belong to; left out means the active one.")),
+        jobIds: t.array(t.integer()).describe("Every job selected to apply to; the rest are unselected."),
+      }),
+      result: done,
+      description: "Sets which best fits are selected to apply to.",
+    },
+    "jobhunt.documents.open": {
+      params: t.object({ path: t.string() }),
+      result: done,
+      description: "Opens a tailored resume or cover letter.",
+    },
+    "jobhunt.apply.start": { params: t.object({}), result: done, description: "Applies to the selected jobs." },
+
+    "jobhunt.settings.openVault": { params: t.object({}), result: done, description: "Opens JobHunt's tab in MindAttic Vault." },
+    "jobhunt.backup.export": { params: t.object({}), result: done, description: "Writes a backup to a file the person picks." },
+    "jobhunt.backup.import": { params: t.object({}), result: done, description: "Restores a backup the person picks." },
+
+    "jobhunt.main.ready": {
+      params: t.object({}),
+      result: done,
+      description: "Main can host board views now; the UiHost shows the active applicant's.",
+    },
+    "jobhunt.main.reply": {
+      params: t.object({
+        id: t.string().describe("The id of the request answered."),
+        result: t.optional(
+          t
+            .object({
+              url: t.optional(t.string().describe("board.open: the page the view opened on.")),
+              path: t.optional(t.string().describe("shell.pickFile: the file picked; left out when cancelled.")),
+              ok: t.optional(t.boolean().describe("shell.confirm: whether the person agreed.")),
+            })
+            .named("MainReplyResult"),
+        ),
+        error: t.optional(t.string().describe("Why main couldn't do it.")),
+      }),
+      result: t.object({ handled: t.boolean().describe("False when nothing waited for this id.") }),
+      description: "Main's answer to one of its requests (the events board.* and shell.*).",
+    },
+  },
+  state: {
+    "jobhunt.users": usersSnapshot,
+    "jobhunt.profile": profileSnapshot,
+    "jobhunt.boards": boardStatusSnapshot,
+    "jobhunt.search": searchSnapshot,
+    "jobhunt.jobs": jobsSnapshot,
+    "jobhunt.applications": applicationsSnapshot,
+    "jobhunt.settings": settingsSnapshot,
+    "jobhunt.hunt": huntSnapshot,
+    "jobhunt.status": statusSnapshot,
+  },
+  events: {
+    "jobhunt.toast": t.object({ text: t.string(), error: t.boolean() }),
+
+    "board.open": mainRequest(
+      t
+        .object({
+          userId: t.integer(),
+          boardId: t.string(),
+          homeUrl: t.string(),
+          profileDirectory: t.string().describe("The applicant's own browser profile folder for the view."),
+          declutterScript: t.string().describe("Script the view runs on each page to hide the board's clutter."),
+        })
+        .named("BoardOpenRequest"),
+    ),
+    "board.close": mainRequest(t.object({}).named("BoardCloseRequest")),
+    "board.show": mainRequest(t.object({ url: t.string() }).named("BoardShowRequest")),
+    "shell.pickFile": mainRequest(
+      t
+        .object({
+          mode: t.enum(["open", "save"]),
+          title: t.string(),
+          fileName: t.optional(t.string().describe("Save only: the name offered.")),
+          filters: t.array(fileFilter),
+        })
+        .named("PickFileRequest"),
+    ),
+    "shell.openExternal": mainRequest(t.object({ url: t.string() }).named("OpenExternalRequest")),
+    "shell.openPath": mainRequest(t.object({ path: t.string() }).named("OpenPathRequest")),
+    "shell.confirm": mainRequest(t.object({ title: t.string(), message: t.string() }).named("ConfirmRequest")),
+    "shell.inform": mainRequest(t.object({ title: t.string(), message: t.string() }).named("InformRequest")),
+  },
+});

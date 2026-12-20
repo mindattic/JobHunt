@@ -1,3 +1,4 @@
+using JobHunt.Contract;
 using JobHunt.Core.Session;
 using MindAttic.Components.Electron.Host;
 
@@ -12,19 +13,19 @@ public sealed class SessionStatePublisher(
     JobHuntSession session, ElectronBoardViews views, ElectronShellActions shell,
     IElectronState state, IElectronEvents events, ILogger<SessionStatePublisher> log) : IHostedService
 {
-    public const string Toast = "jobhunt.toast";
+    public const string Toast = JobHuntEventNames.Toast;
 
     public static string PathOf(SessionSlice slice) => slice switch
     {
-        SessionSlice.Users => "jobhunt.users",
-        SessionSlice.Profile => "jobhunt.profile",
-        SessionSlice.Boards => "jobhunt.boards",
-        SessionSlice.Search => "jobhunt.search",
-        SessionSlice.Jobs => "jobhunt.jobs",
-        SessionSlice.Applications => "jobhunt.applications",
-        SessionSlice.Settings => "jobhunt.settings",
-        SessionSlice.Hunt => "jobhunt.hunt",
-        SessionSlice.Status => "jobhunt.status",
+        SessionSlice.Users => JobHuntStatePaths.Users,
+        SessionSlice.Profile => JobHuntStatePaths.Profile,
+        SessionSlice.Boards => JobHuntStatePaths.Boards,
+        SessionSlice.Search => JobHuntStatePaths.Search,
+        SessionSlice.Jobs => JobHuntStatePaths.Jobs,
+        SessionSlice.Applications => JobHuntStatePaths.Applications,
+        SessionSlice.Settings => JobHuntStatePaths.Settings,
+        SessionSlice.Hunt => JobHuntStatePaths.Hunt,
+        SessionSlice.Status => JobHuntStatePaths.Status,
         _ => throw new ArgumentOutOfRangeException(nameof(slice), slice, null),
     };
 
@@ -38,7 +39,7 @@ public sealed class SessionStatePublisher(
         };
         session.Notice += (text, error) =>
         {
-            events.Publish(Toast, new { text, error });
+            events.Publish(Toast, new JobhuntToastEvent(text, error));
             return Task.CompletedTask;
         };
         foreach (var slice in Enum.GetValues<SessionSlice>()) Publish(slice);

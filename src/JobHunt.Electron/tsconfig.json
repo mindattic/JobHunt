@@ -1,0 +1,7 @@
+{
+  "extends": "@mindattic/electron-build/tsconfig/renderer",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["contract.ts", "contract.core.g.ts"]
+}

@@ -1,4 +1,5 @@
 using AutoWebNav;
+using JobHunt.Contract;
 using JobHunt.Core.Boards;
 using JobHunt.Core.Data;
 using JobHunt.Core.Session;
@@ -12,8 +13,6 @@ namespace JobHunt.UiHost;
 /// </summary>
 public sealed class ElectronBoardViews(MainRequests main, JobHuntPaths paths, MainRequestOptions options) : IBoardViews
 {
-    private sealed record BoardOpened(string? Url);
-
     private int? viewsUserId;
     private bool showing;
 
@@ -28,21 +27,16 @@ public sealed class ElectronBoardViews(MainRequests main, JobHuntPaths paths, Ma
         if (!main.Ready) return null;
         if (userId != viewsUserId)
         {
-            await main.RequestAsync<object>("board.close", new { }, options.BoardTimeout);
+            await main.RequestAsync(JobHuntEventNames.BoardClose, new BoardCloseRequest(), options.BoardTimeout);
             viewsUserId = userId;
         }
         showing = false;
         CurrentUrl = null;
         if (userId is not { } id) return null;
 
-        var opened = await main.RequestAsync<BoardOpened>("board.open", new
-        {
-            userId = id,
-            boardId = board.Id,
-            homeUrl = board.HomeUrl,
-            profileDirectory = paths.BrowserProfileDirectory(id),
-            declutterScript = PageDeclutter.Script(board.HiddenClutter),
-        }, options.BoardTimeout);
+        var opened = await main.RequestAsync(JobHuntEventNames.BoardOpen, new BoardOpenRequest(
+            id, board.Id, board.HomeUrl, paths.BrowserProfileDirectory(id), PageDeclutter.Script(board.HiddenClutter)),
+            options.BoardTimeout);
         showing = true;
         CurrentUrl = opened?.Url ?? board.HomeUrl;
         return null;
@@ -51,7 +45,7 @@ public sealed class ElectronBoardViews(MainRequests main, JobHuntPaths paths, Ma
     public bool Navigate(string url)
     {
         if (!showing) return false;
-        main.Send("board.show", new { url });
+        main.Send(JobHuntEventNames.BoardShow, new BoardShowRequest(url));
         CurrentUrl = url;
         return true;
     }

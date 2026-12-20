@@ -1,0 +1,17 @@
+{
+  "name": "jobhunt.electron",
+  "productName": "JobHunt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "contract": "mindattic-contract contract.ts --out ../../JobHunt.UiHost/Contract"
+  },
+  "devDependencies": {
+    "@mindattic/electron-bridge": "file:kit/mindattic-electron-bridge-1.0.0-39c2c08.tgz",
+    "@mindattic/electron-build": "file:kit/mindattic-electron-build-1.0.0-39c2c08.tgz",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}

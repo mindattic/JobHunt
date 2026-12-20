@@ -1,3 +1,4 @@
+using JobHunt.Contract;
 using JobHunt.Core.Data;
 using JobHunt.Core.Extensions;
 using JobHunt.UiHost;
@@ -32,8 +33,8 @@ builder.Services.AddSingleton<MainRequestOptions>();
 builder.Services.AddSingleton<MainRequests>();
 builder.Services.AddSingleton<ElectronBoardViews>();
 builder.Services.AddSingleton<ElectronShellActions>();
-builder.Services.AddSingleton<JobHuntMethods>();
 builder.Services.AddHostedService<SessionStatePublisher>();
+builder.AddContract<IJobHuntMethods, JobHuntMethods>();
 
 var app = builder.Build();
 var migration = app.Services.MigrateJobHuntDatabase();
@@ -43,5 +44,4 @@ if (migration.SetAsidePath is not null)
 log.LogInformation("JobHunt.UiHost {Version} started; data in {DataRoot}", typeof(Program).Assembly.GetName().Version, paths.DataRoot);
 
 app.MapElectronHost();
-app.MapHostMethods<JobHuntMethods>();
 app.Run();

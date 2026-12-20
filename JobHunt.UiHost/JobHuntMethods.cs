@@ -1,63 +1,170 @@
 using System.Text.Json;
-using JobHunt.Core.Hunting;
-using JobHunt.Core.Profile;
+using JobHunt.Contract;
 using JobHunt.Core.Session;
 using MindAttic.Components.Electron.Host;
 
 namespace JobHunt.UiHost;
 
-public sealed record ProfileSaveParams(UserProfile Profile);
-
-public sealed record SearchParams(SearchProfile Search);
-
-public sealed record HuntStartParams(SearchProfile? Search);
-
-/// <summary>The host methods: one per <see cref="JobHuntSession"/> action (names from docs/ELECTRON-PORT.md),
-/// and main's side of <see cref="MainRequests"/>. A method that fails answers with the error; the
-/// session has already told the person through <c>jobhunt.toast</c> where it could.</summary>
-public sealed class JobHuntMethods(JobHuntSession session, MainRequests main)
+/// <summary>The host methods of the JobHunt contract (src/JobHunt.Electron/contract.ts): one per
+/// <see cref="JobHuntSession"/> action, and main's side of <see cref="MainRequests"/>. A method that fails
+/// answers with the error; the session has already told the person through <c>jobhunt.toast</c> where it could.</summary>
+public sealed class JobHuntMethods(JobHuntSession session, MainRequests main) : IJobHuntMethods
 {
+    private static readonly Done Ok = new();
+
     // applicants
-    [HostMethod("jobhunt.users.switch")] public Task SwitchUser(int id) => session.SwitchUserAsync(id);
-    [HostMethod("jobhunt.users.delete")] public Task DeleteUser(int id) => session.DeleteUserAsync(id);
-    [HostMethod("jobhunt.users.restore")] public Task RestoreUser(int id) => session.RestoreUserAsync(id);
-    [HostMethod("jobhunt.profile.save")] public Task SaveProfile(ProfileSaveParams p) => session.SaveProfileAsync(p.Profile);
-    [HostMethod("jobhunt.profile.export")] public Task ExportProfile() => session.ExportProfileAsync();
-    [HostMethod("jobhunt.profile.import")] public Task ImportProfile() => session.ImportProfileAsync();
+    public async Task<Done> UsersSwitchAsync(UserIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SwitchUserAsync((int)parameters.Id);
+        return Ok;
+    }
+
+    public async Task<Done> UsersDeleteAsync(UserIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.DeleteUserAsync((int)parameters.Id);
+        return Ok;
+    }
+
+    public async Task<Done> UsersRestoreAsync(UserIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.RestoreUserAsync((int)parameters.Id);
+        return Ok;
+    }
+
+    public async Task<Done> ProfileSaveAsync(JobhuntProfileSaveParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SaveProfileAsync(ToCore<Core.Profile.UserProfile>(parameters.Profile));
+        return Ok;
+    }
+
+    public async Task<Done> ProfileExportAsync(JobhuntProfileExportParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ExportProfileAsync();
+        return Ok;
+    }
+
+    public async Task<Done> ProfileImportAsync(JobhuntProfileImportParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ImportProfileAsync();
+        return Ok;
+    }
 
     // boards
-    [HostMethod("jobhunt.boards.show")] public Task ShowBoard(string boardId) => session.ShowBoardAsync(boardId);
-    [HostMethod("jobhunt.boards.savePassword")] public Task SavePassword(string boardId, string password) => session.SaveBoardPasswordAsync(boardId, password);
-    [HostMethod("jobhunt.boards.forgetPassword")] public Task ForgetPassword(string boardId) => session.ForgetBoardPasswordAsync(boardId);
-    [HostMethod("jobhunt.boards.openSignIn")] public Task OpenSignIn(string? boardId) => session.OpenSignInAsync(boardId);
-    [HostMethod("jobhunt.boards.signIn")] public Task SignIn(string? boardId) => session.SignInNowAsync(boardId);
-    [HostMethod("jobhunt.boards.openPosting")] public Task OpenPosting(string url) => session.OpenPostingAsync(url);
+    public async Task<Done> BoardsShowAsync(BoardIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ShowBoardAsync(parameters.BoardId);
+        return Ok;
+    }
+
+    public async Task<Done> BoardsSavePasswordAsync(JobhuntBoardsSavePasswordParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SaveBoardPasswordAsync(parameters.BoardId, parameters.Password);
+        return Ok;
+    }
+
+    public async Task<Done> BoardsForgetPasswordAsync(BoardIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ForgetBoardPasswordAsync(parameters.BoardId);
+        return Ok;
+    }
+
+    public async Task<Done> BoardsOpenSignInAsync(OptionalBoardIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.OpenSignInAsync(parameters.BoardId);
+        return Ok;
+    }
+
+    public async Task<Done> BoardsSignInAsync(OptionalBoardIdParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SignInNowAsync(parameters.BoardId);
+        return Ok;
+    }
+
+    public async Task<Done> BoardsOpenPostingAsync(JobhuntBoardsOpenPostingParams parameters, CancellationToken cancellationToken)
+    {
+        await session.OpenPostingAsync(parameters.Url);
+        return Ok;
+    }
 
     // job requirements and hunting
-    [HostMethod("jobhunt.search.save")] public Task SaveSearch(SearchParams p) => session.SaveSearchAsync(p.Search, preview: false);
-    [HostMethod("jobhunt.search.preview")] public Task PreviewSearch(SearchParams p) => session.SaveSearchAsync(p.Search, preview: true);
-    /// <summary>With requirements, saves them first (the panel's Save &amp; hunt); without, the Hunt button.</summary>
-    [HostMethod("jobhunt.hunt.start")] public Task StartHunt(HuntStartParams p) =>
-        p.Search is { } search ? session.SaveAndHuntAsync(search) : session.StartHuntAsync();
-    [HostMethod("jobhunt.hunt.stop")] public void StopHunt() => session.StopHunt();
+    public async Task<Done> SearchSaveAsync(JobhuntSearchSaveParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SaveSearchAsync(ToCore<Core.Hunting.SearchProfile>(parameters.Search), preview: false);
+        return Ok;
+    }
+
+    public async Task<Done> SearchPreviewAsync(JobhuntSearchPreviewParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SaveSearchAsync(ToCore<Core.Hunting.SearchProfile>(parameters.Search), preview: true);
+        return Ok;
+    }
+
+    public async Task<Done> HuntStartAsync(JobhuntHuntStartParams parameters, CancellationToken cancellationToken)
+    {
+        await (parameters.Search is { } search
+            ? session.SaveAndHuntAsync(ToCore<Core.Hunting.SearchProfile>(search))
+            : session.StartHuntAsync());
+        return Ok;
+    }
+
+    public Task<Done> HuntStopAsync(JobhuntHuntStopParams parameters, CancellationToken cancellationToken)
+    {
+        session.StopHunt();
+        return Task.FromResult(Ok);
+    }
 
     // best fits and applying
-    [HostMethod("jobhunt.jobs.select")] public Task Select(int? userId, IReadOnlyList<int> jobIds) => session.SelectAsync(userId, jobIds);
-    [HostMethod("jobhunt.documents.open")] public void OpenDocument(string path) => session.OpenDocument(path);
-    [HostMethod("jobhunt.apply.start")] public Task Apply() => session.ApplyAsync();
+    public async Task<Done> JobsSelectAsync(JobhuntJobsSelectParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SelectAsync((int?)parameters.UserId, parameters.JobIds.Select(id => (int)id).ToList());
+        return Ok;
+    }
+
+    public Task<Done> DocumentsOpenAsync(JobhuntDocumentsOpenParams parameters, CancellationToken cancellationToken)
+    {
+        session.OpenDocument(parameters.Path);
+        return Task.FromResult(Ok);
+    }
+
+    public async Task<Done> ApplyStartAsync(JobhuntApplyStartParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ApplyAsync();
+        return Ok;
+    }
 
     // settings and backup
-    [HostMethod("jobhunt.settings.openVault")] public Task OpenVault() => session.OpenVaultAsync();
-    [HostMethod("jobhunt.backup.export")] public Task ExportBackup() => session.ExportBackupAsync();
-    [HostMethod("jobhunt.backup.import")] public Task ImportBackup() => session.ImportBackupAsync();
+    public async Task<Done> SettingsOpenVaultAsync(JobhuntSettingsOpenVaultParams parameters, CancellationToken cancellationToken)
+    {
+        await session.OpenVaultAsync();
+        return Ok;
+    }
+
+    public async Task<Done> BackupExportAsync(JobhuntBackupExportParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ExportBackupAsync();
+        return Ok;
+    }
+
+    public async Task<Done> BackupImportAsync(JobhuntBackupImportParams parameters, CancellationToken cancellationToken)
+    {
+        await session.ImportBackupAsync();
+        return Ok;
+    }
 
     // Electron main's side of MainRequests
     /// <summary>Main can host board views now: show the active applicant's.</summary>
-    [HostMethod("jobhunt.main.ready")] public Task MainReady()
+    public async Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken)
     {
         main.MarkReady();
-        return session.ShowBoardsAsync();
+        await session.ShowBoardsAsync();
+        return Ok;
     }
 
-    [HostMethod("jobhunt.main.reply")] public bool Reply(string id, JsonElement? result, string? error) => main.Reply(id, result, error);
+    public Task<JobhuntMainReplyResult> MainReplyAsync(JobhuntMainReplyParams parameters, CancellationToken cancellationToken) =>
+        Task.FromResult(new JobhuntMainReplyResult(main.Reply(parameters.Id, parameters.Result, parameters.Error)));
+
+    /// <summary>A contract DTO as the Core type of the same shape: both serialize with the host's JSON options.</summary>
+    private static T ToCore<T>(object dto) =>
+        JsonSerializer.SerializeToElement(dto, dto.GetType(), HostJson.Options).Deserialize<T>(HostJson.Options)
+        ?? throw new JsonException($"The {typeof(T).Name} sent was empty.");
 }
