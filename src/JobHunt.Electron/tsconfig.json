@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["contract.ts", "contract.core.g.ts"]
+  "include": ["src/renderer", "contract.ts", "contract.core.g.ts"]
 }
