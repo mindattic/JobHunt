@@ -59,3 +59,65 @@ body,
   flex: 1 1 auto;
   min-width: 0;
 }
+
+.jobhunt-applicant,
+.jobhunt-sections,
+.jobhunt-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-5);
+}
+
+.jobhunt-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-4);
+}
+
+.jobhunt-toolbar__grow {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.jobhunt-save-bar {
+  position: sticky;
+  bottom: 0;
+  padding: var(--ma-space-4) 0;
+  background: var(--ma-surface);
+  border-top: 1px solid var(--ma-chrome-border);
+}
+
+.jobhunt-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ma-space-4) var(--ma-space-6);
+  align-items: end;
+}
+
+.jobhunt-field--wide {
+  grid-column: 1 / -1;
+}
+
+.jobhunt-group + .jobhunt-group,
+.jobhunt-form-grid + .jobhunt-list,
+.jobhunt-list + .jobhunt-form-grid {
+  margin-top: var(--ma-space-5);
+}
+
+.jobhunt-help {
+  margin: 0 0 var(--ma-space-4);
+  color: var(--ma-muted);
+}
+
+.jobhunt-tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-3);
+}
+
+.jobhunt-tags__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-3);
+}
