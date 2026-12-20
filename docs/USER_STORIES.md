@@ -138,7 +138,7 @@ _Nothing recorded yet._
 | JH-T115 | 2026-12-07 | feature | closed | Renderer layout of the JobHunt window: tabbed panel, splitter, board area and command bar | 3ca6ad3 |
 | JH-T116 | 2026-12-07 | feature | open | The Applicant and Job Requirements pages run in Electron at parity with panel.html | — |
 | JH-T117 | 2026-12-07 | feature | open | Add, pick and edit applicants, their board sign-ins and profile transfer in Electron | — |
-| JH-T118 | 2026-12-07 | feature | open | Applicant picker and the full profile form in JobHunt.Electron | — |
+| JH-T118 | 2026-12-07 | feature | closed | Applicant picker and the full profile form in JobHunt.Electron | bf4d12d |
 | JH-T119 | 2026-12-07 | feature | open | Board password rows, sign-in buttons and profile export/import on the Applicant page | — |
 | JH-T120 | 2026-12-07 | feature | open | Edit the search profile and preview the LinkedIn searches in Electron | — |
 | JH-T121 | 2026-12-07 | feature | open | Job Requirements page with live search preview in JobHunt.Electron | — |
