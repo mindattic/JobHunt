@@ -145,6 +145,10 @@ public sealed class JobHuntSession(
 
     private string HuntHoldsBoard => $"The hunt is using the {Board.DisplayName} pane. Stop it first.";
 
+    /// <summary>Shows the active applicant's board view again — once the front door can host
+    /// views (an Electron window that connected after the session started).</summary>
+    public Task ShowBoardsAsync() => ShowBoardForAsync(ActiveUserId);
+
     /// <summary>Switches the board view to <paramref name="boardId"/> for the active applicant (a board tab).</summary>
     public async Task ShowBoardAsync(string boardId)
     {

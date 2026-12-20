@@ -1,0 +1,72 @@
+using JobHunt.Core.Session;
+using MindAttic.Components.Electron.Host;
+
+namespace JobHunt.UiHost;
+
+/// <summary>
+/// Starts <see cref="JobHuntSession"/> with the Electron board views and shell, and publishes each part
+/// of its snapshot as a state path (<c>jobhunt.users</c>, <c>jobhunt.profile</c>, ...) whenever it
+/// changes; the session's notices become the event <c>jobhunt.toast</c>.
+/// </summary>
+public sealed class SessionStatePublisher(
+    JobHuntSession session, ElectronBoardViews views, ElectronShellActions shell,
+    IElectronState state, IElectronEvents events, ILogger<SessionStatePublisher> log) : IHostedService
+{
+    public const string Toast = "jobhunt.toast";
+
+    public static string PathOf(SessionSlice slice) => slice switch
+    {
+        SessionSlice.Users => "jobhunt.users",
+        SessionSlice.Profile => "jobhunt.profile",
+        SessionSlice.Boards => "jobhunt.boards",
+        SessionSlice.Search => "jobhunt.search",
+        SessionSlice.Jobs => "jobhunt.jobs",
+        SessionSlice.Applications => "jobhunt.applications",
+        SessionSlice.Settings => "jobhunt.settings",
+        SessionSlice.Hunt => "jobhunt.hunt",
+        SessionSlice.Status => "jobhunt.status",
+        _ => throw new ArgumentOutOfRangeException(nameof(slice), slice, null),
+    };
+
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        session.Attach(views, shell);
+        session.Changed += slice =>
+        {
+            Publish(slice);
+            return Task.CompletedTask;
+        };
+        session.Notice += (text, error) =>
+        {
+            events.Publish(Toast, new { text, error });
+            return Task.CompletedTask;
+        };
+        foreach (var slice in Enum.GetValues<SessionSlice>()) Publish(slice);
+        try { await session.StartAsync(); }
+        catch (Exception ex) { log.LogError(ex, "The JobHunt session didn't start"); }
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        session.StopHunt();
+        return Task.CompletedTask;
+    }
+
+    private void Publish(SessionSlice slice)
+    {
+        var snap = session.Snapshot;
+        var path = PathOf(slice);
+        switch (slice)
+        {
+            case SessionSlice.Users: state.Set(path, snap.Users); break;
+            case SessionSlice.Profile: state.Set(path, snap.Profile); break;
+            case SessionSlice.Boards: state.Set(path, snap.Board); break;
+            case SessionSlice.Search: state.Set(path, snap.Search); break;
+            case SessionSlice.Jobs: state.Set(path, snap.Jobs); break;
+            case SessionSlice.Applications: state.Set(path, snap.Applications); break;
+            case SessionSlice.Settings: state.Set(path, snap.Settings); break;
+            case SessionSlice.Hunt: state.Set(path, snap.Hunt); break;
+            case SessionSlice.Status: state.Set(path, snap.Status); break;
+        }
+    }
+}
