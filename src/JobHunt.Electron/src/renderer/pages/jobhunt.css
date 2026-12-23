@@ -230,13 +230,15 @@ body,
   margin-top: var(--ma-space-3);
 }
 
-.jobhunt-searches {
+.jobhunt-searches,
+.jobhunt-rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.jobhunt-searches > li {
+.jobhunt-searches > li,
+.jobhunt-rows > li {
   display: flex;
   align-items: center;
   justify-content: space-between;

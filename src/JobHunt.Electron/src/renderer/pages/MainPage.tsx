@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Splitter, Tabs, usePersistedState, type TabsItem } from "@mindattic/electron-react";
 import { BoardArea } from "../board/BoardArea";
-import { FilePicker } from "../FilePicker";
 import { ApplicantPage } from "./applicant/ApplicantPage";
 import { ApplicationsPage } from "./applications/ApplicationsPage";
 import { CommandBar } from "./CommandBar";
@@ -78,7 +77,6 @@ export function MainPage() {
         )}
       </div>
       <CommandBar />
-      <FilePicker />
     </div>
   );
 }
