@@ -4814,6 +4814,18 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "resumePath": {
+                "type": "string"
+              },
+              "coverLetterPath": {
+                "type": "string"
+              },
+              "resumeExists": {
+                "type": "boolean"
+              },
+              "coverLetterExists": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -4825,7 +4837,11 @@
               "outcomeUpdatedAt",
               "job",
               "events",
-              "runLog"
+              "runLog",
+              "resumePath",
+              "coverLetterPath",
+              "resumeExists",
+              "coverLetterExists"
             ],
             "additionalProperties": false
           }

@@ -538,6 +538,10 @@ export const applicationEntry = t
     job: applicationJob,
     events: t.array(applicationEventEntry),
     runLog: t.array(t.string()),
+    resumePath: t.string(),
+    coverLetterPath: t.string(),
+    resumeExists: t.boolean(),
+    coverLetterExists: t.boolean(),
   })
   .named("ApplicationEntry");
 

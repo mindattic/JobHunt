@@ -55,13 +55,17 @@ public sealed record ApplicationsSnapshot(IReadOnlyList<ApplicationEntry> Applic
 
 public sealed record ApplicationEntry(
     int Id, DateTimeOffset AppliedAt, bool IsDryRun, string Method, ApplicationOutcome Outcome, DateTimeOffset OutcomeUpdatedAt,
-    ApplicationJob Job, IReadOnlyList<ApplicationEventEntry> Events, IReadOnlyList<string> RunLog)
+    ApplicationJob Job, IReadOnlyList<ApplicationEventEntry> Events, IReadOnlyList<string> RunLog,
+    string ResumePath, string CoverLetterPath, bool ResumeExists, bool CoverLetterExists)
 {
     public static ApplicationEntry From(JobApplication a) => new(
         a.Id, a.AppliedAt, a.IsDryRun, a.Method, a.Outcome, a.OutcomeUpdatedAt,
         new ApplicationJob(a.JobPosting.Title, a.JobPosting.Company, a.JobPosting.Url),
         a.Events.OrderBy(e => e.At).Select(e => new ApplicationEventEntry(e.At, e.Outcome, e.Source, e.Note)).ToList(),
-        a.RunLog);
+        a.RunLog,
+        a.ResumePath, a.CoverLetterPath,
+        a.ResumePath.Length > 0 && File.Exists(a.ResumePath),
+        a.CoverLetterPath.Length > 0 && File.Exists(a.CoverLetterPath));
 }
 
 public sealed record ApplicationJob(string Title, string Company, string Url);

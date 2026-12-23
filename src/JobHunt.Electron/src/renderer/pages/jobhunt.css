@@ -69,6 +69,18 @@ body,
   gap: var(--ma-space-5);
 }
 
+/* Fills the tab, so the grid scrolls rather than the page. */
+.jobhunt-applications {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-5);
+  height: 100%;
+}
+
+.jobhunt-applications__grid {
+  flex: 1 1 auto;
+}
+
 .jobhunt-toolbar {
   display: flex;
   align-items: center;

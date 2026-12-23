@@ -596,7 +596,11 @@ public sealed record ApplicationEntry(
     [property: JsonPropertyName("outcomeUpdatedAt")] string OutcomeUpdatedAt,
     [property: JsonPropertyName("job")] ApplicationJob Job,
     [property: JsonPropertyName("events")] IReadOnlyList<ApplicationEventEntry> Events,
-    [property: JsonPropertyName("runLog")] IReadOnlyList<string> RunLog);
+    [property: JsonPropertyName("runLog")] IReadOnlyList<string> RunLog,
+    [property: JsonPropertyName("resumePath")] string ResumePath,
+    [property: JsonPropertyName("coverLetterPath")] string CoverLetterPath,
+    [property: JsonPropertyName("resumeExists")] bool ResumeExists,
+    [property: JsonPropertyName("coverLetterExists")] bool CoverLetterExists);
 
 public sealed record ApplicationsSnapshot(
     [property: JsonPropertyName("applications")] IReadOnlyList<ApplicationEntry> Applications);
