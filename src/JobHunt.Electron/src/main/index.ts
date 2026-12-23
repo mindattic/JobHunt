@@ -1,6 +1,8 @@
 import { createApp } from "@mindattic/electron-main";
+import { BOARD_BROWSER } from "../boardView";
+import { boardBrowser, hostBoards } from "./boards";
 
-void createApp({
+const starting = createApp({
   name: "jobhunt",
   title: "JobHunt",
   protocol: "jobhunt",
@@ -10,4 +12,9 @@ void createApp({
     appName: "JobHunt",
     devPath: "../../JobHunt.UiHost/bin/Debug/net10.0/JobHunt.UiHost.exe",
   },
+  browsers: { [BOARD_BROWSER]: boardBrowser },
+});
+
+void starting.then((kit) => {
+  if (kit?.backend) hostBoards(kit, kit.backend);
 });

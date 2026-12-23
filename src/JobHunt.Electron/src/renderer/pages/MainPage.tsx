@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Splitter, Tabs, usePersistedState, type TabsItem } from "@mindattic/electron-react";
+import { BoardArea } from "../board/BoardArea";
 import { FilePicker } from "../FilePicker";
 import { ApplicantPage } from "./applicant/ApplicantPage";
 import { ApplicationsPage } from "./applications/ApplicationsPage";
@@ -66,11 +67,7 @@ export function MainPage() {
               selectedKey={tab}
               onSelectedKeyChange={setTab}
             />
-            <div id="board-host" className="jobhunt-board">
-              <p className="jobhunt-board__placeholder">
-                Add an applicant on the left. LinkedIn opens here, signed in as them.
-              </p>
-            </div>
+            <BoardArea />
           </Splitter>
         )}
       </div>

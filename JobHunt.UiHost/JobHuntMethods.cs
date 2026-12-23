@@ -8,7 +8,7 @@ namespace JobHunt.UiHost;
 /// <summary>The host methods of the JobHunt contract (src/JobHunt.Electron/contract.ts): one per
 /// <see cref="JobHuntSession"/> action, and main's side of <see cref="MainRequests"/>. A method that fails
 /// answers with the error; the session has already told the person through <c>jobhunt.toast</c> where it could.</summary>
-public sealed class JobHuntMethods(JobHuntSession session, MainRequests main) : IJobHuntMethods
+public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, ElectronBoardViews views) : IJobHuntMethods
 {
     private static readonly Done Ok = new();
 
@@ -84,6 +84,12 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main) : 
     {
         await session.OpenPostingAsync(parameters.Url);
         return Ok;
+    }
+
+    public Task<Done> BoardsNavigatedAsync(JobhuntBoardsNavigatedParams parameters, CancellationToken cancellationToken)
+    {
+        views.Navigated((int)parameters.UserId, parameters.BoardId, parameters.Url);
+        return Task.FromResult(Ok);
     }
 
     // job requirements and hunting

@@ -1,0 +1,207 @@
+import { BridgeClient, BridgeConnection, BridgeEvents } from "@mindattic/electron-bridge";
+import type { EventOf, ParamsOf } from "@mindattic/electron-bridge/contract";
+import { loopbackEndpoint } from "@mindattic/electron-bridge/main";
+import type { BackendSupervisor, BrowserOptions, MindAtticApp } from "@mindattic/electron-main";
+import { app, type WebContents } from "electron";
+import type contract from "../../contract";
+import { BOARD_BROWSER, boardInstance } from "../boardView";
+
+type Contract = typeof contract;
+type BoardOpenRequest = EventOf<Contract, "board.open">["params"];
+type Reply = NonNullable<ParamsOf<Contract, "jobhunt.main.reply">["result"]>;
+type BoardRequest = "board.open" | "board.close" | "board.show" | "board.url";
+
+/** The UiHost gives a board request 30 s (MainRequestOptions.BoardTimeout); main answers before that. */
+const VIEW_TIMEOUT_MS = 10_000;
+const HOME_TIMEOUT_MS = 15_000;
+/** Showing the boards can sign the applicant in, which waits for the board's pages. */
+const READY_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** One view per applicant and board, each with sign-ins of its own that outlive the app. */
+export const boardBrowser: BrowserOptions = {
+  partition: (instance) => `persist:jobhunt-${instance}`,
+  // A new window would escape automation, and a page's dialog would block every script behind it.
+  popups: "pane",
+  dialogs: "accept",
+};
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Answers the UiHost's board.* requests. The renderer's BoardArea places the active applicant's view, which the kit
+ * then makes; main hides the board's clutter in it, opens the board's home page and reports where it goes.
+ */
+export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void {
+  const log = kit.logger.forCategory("boards");
+  const boards = new BoardViews(kit, log, (moved) => {
+    connection.call("jobhunt.boards.navigated", moved).catch((error: unknown) => {
+      log("warn", `The UiHost wasn't told of a page: ${messageOf(error)}`);
+    });
+  });
+
+  const client = new BridgeClient({
+    transport: async () => {
+      await backend.refresh();
+      return loopbackEndpoint(backend.target)();
+    },
+    token: backend.token,
+    client: "electron-main",
+    role: "electron",
+  });
+  const connection = new BridgeConnection(client, { retryUnauthorizedOnce: true });
+  const events = new BridgeEvents(client);
+
+  const answer = <E extends BoardRequest>(
+    name: E,
+    run: (params: EventOf<Contract, E>["params"]) => Promise<Reply> | Reply,
+  ) => {
+    events.on<EventOf<Contract, E>>(name, ({ id, params }) => {
+      const reply = async (): Promise<void> => {
+        let answered: ParamsOf<Contract, "jobhunt.main.reply">;
+        try {
+          answered = { id, result: await run(params) };
+        } catch (error) {
+          log("warn", `${name} failed: ${messageOf(error)}`);
+          answered = { id, error: messageOf(error) };
+        }
+        await connection.call("jobhunt.main.reply", answered);
+      };
+      reply().catch((error: unknown) => {
+        log("warn", `${name} wasn't answered: ${messageOf(error)}`);
+      });
+    });
+  };
+  answer("board.open", async (request) => ({ url: await boards.open(request) }));
+  answer("board.close", async () => {
+    await boards.close();
+    return {};
+  });
+  answer("board.show", ({ url }) => {
+    boards.show(url);
+    return {};
+  });
+  answer("board.url", () => {
+    const url = boards.url;
+    return url === undefined ? {} : { url };
+  });
+
+  // Every new connection may be a restarted UiHost, which knows of no view yet.
+  connection.status.subscribe(({ state }) => {
+    if (state !== "open") return;
+    connection.call("jobhunt.main.ready", {}, { timeoutMs: READY_TIMEOUT_MS }).catch((error: unknown) => {
+      log("warn", `The UiHost couldn't show the boards: ${messageOf(error)}`);
+    });
+  });
+  app.on("will-quit", () => {
+    connection.stop();
+  });
+  void connection.start();
+}
+
+type Log = ReturnType<MindAtticApp["logger"]["forCategory"]>;
+
+class BoardViews {
+  /** The views main has set up, by instance; they stay open while their applicant is the active one. */
+  readonly #views = new Map<string, WebContents>();
+  #shown: string | undefined;
+
+  constructor(
+    private readonly kit: MindAtticApp,
+    private readonly log: Log,
+    private readonly navigated: (moved: ParamsOf<Contract, "jobhunt.boards.navigated">) => void,
+  ) {}
+
+  /** The page of the view being shown; undefined when none is. */
+  get url(): string | undefined {
+    return this.#current()?.getURL();
+  }
+
+  /** Shows the applicant's view of the board, on the board's home page the first time, and returns its page. */
+  async open(request: BoardOpenRequest): Promise<string> {
+    const instance = boardInstance(request.userId, request.boardId);
+    this.#shown = instance;
+    const open = this.#views.get(instance);
+    if (open) return open.getURL();
+
+    const contents = await this.#placed(instance);
+    this.#views.set(instance, contents);
+    contents.once("destroyed", () => {
+      if (this.#views.get(instance) === contents) this.#views.delete(instance);
+      // close() clears #shown first, so a page that closed itself gets a new view on the board's home page.
+      if (this.#shown !== instance || !this.kit.mainWindow) return;
+      this.open(request).catch((error: unknown) => {
+        this.log("warn", `${request.boardId}: its view didn't open again: ${messageOf(error)}`);
+      });
+    });
+    this.#report(contents, request);
+    await this.#declutter(contents, request);
+    // A failed load is shown in the view, and a slow page goes on loading there.
+    await Promise.race([contents.loadURL(request.homeUrl).catch(() => undefined), delay(HOME_TIMEOUT_MS)]);
+    if (contents.isDestroyed()) throw new Error("The board view closed while it was opening.");
+    return contents.getURL() || request.homeUrl;
+  }
+
+  /** Ends every view, so the next applicant never meets the last one's; their sign-ins stay on disk. */
+  async close(): Promise<void> {
+    this.#shown = undefined;
+    const ended = [...this.#views.values()].map(
+      (contents) =>
+        new Promise<void>((resolve) => {
+          contents.once("destroyed", () => {
+            resolve();
+          });
+          contents.close();
+        }),
+    );
+    await Promise.race([Promise.all(ended), delay(VIEW_TIMEOUT_MS)]);
+  }
+
+  show(url: string): void {
+    const contents = this.#current();
+    if (!contents) throw new Error("No board view is open.");
+    if (!/^https?:\/\//i.test(url)) throw new Error("A board view opens http(s) addresses only.");
+    // The view shows a failed load itself.
+    contents.loadURL(url).catch(() => undefined);
+  }
+
+  #current(): WebContents | undefined {
+    return this.#shown === undefined ? undefined : this.#views.get(this.#shown);
+  }
+
+  /** The view once the renderer has placed it. */
+  async #placed(instance: string): Promise<WebContents> {
+    const deadline = Date.now() + VIEW_TIMEOUT_MS;
+    for (;;) {
+      const contents = this.kit.browsers.get(BOARD_BROWSER, instance);
+      if (contents && !contents.isDestroyed()) return contents;
+      if (this.#shown !== instance) throw new Error("Another board view was asked for first.");
+      if (Date.now() > deadline) throw new Error("The window didn't make room for the board view.");
+      await delay(50);
+    }
+  }
+
+  #report(contents: WebContents, { userId, boardId }: BoardOpenRequest): void {
+    contents.on("did-navigate", (_event, url) => {
+      this.navigated({ userId, boardId, url });
+    });
+    contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
+      if (isMainFrame) this.navigated({ userId, boardId, url });
+    });
+  }
+
+  /** Runs the board's clean-up script on every page before the page's own; the kit's dialog handling holds the debugger. */
+  async #declutter(contents: WebContents, { boardId, declutterScript }: BoardOpenRequest): Promise<void> {
+    if (!declutterScript) return;
+    try {
+      await contents.debugger.sendCommand("Page.addScriptToEvaluateOnNewDocument", { source: declutterScript });
+    } catch (error) {
+      this.log("warn", `${boardId}: its clutter can't be hidden: ${messageOf(error)}`);
+    }
+  }
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}

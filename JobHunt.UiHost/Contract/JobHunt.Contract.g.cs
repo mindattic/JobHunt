@@ -326,6 +326,11 @@ public sealed record OptionalBoardIdParams(
 public sealed record JobhuntBoardsOpenPostingParams(
     [property: JsonPropertyName("url")] string Url);
 
+public sealed record JobhuntBoardsNavigatedParams(
+    [property: JsonPropertyName("userId")] long UserId,
+    [property: JsonPropertyName("boardId")] string BoardId,
+    [property: JsonPropertyName("url")] string Url);
+
 [JsonConverter(typeof(JsonStringEnumConverter<WorkplaceType>))]
 public enum WorkplaceType
 {
@@ -639,13 +644,11 @@ public sealed record JobhuntToastEvent(
     [property: JsonPropertyName("text")] string Text,
     [property: JsonPropertyName("error")] bool Error);
 
-/// <param name="ProfileDirectory">The applicant's own browser profile folder for the view.</param>
 /// <param name="DeclutterScript">Script the view runs on each page to hide the board's clutter.</param>
 public sealed record BoardOpenRequest(
     [property: JsonPropertyName("userId")] long UserId,
     [property: JsonPropertyName("boardId")] string BoardId,
     [property: JsonPropertyName("homeUrl")] string HomeUrl,
-    [property: JsonPropertyName("profileDirectory")] string ProfileDirectory,
     [property: JsonPropertyName("declutterScript")] string DeclutterScript);
 
 /// <param name="Id">Echoed back in jobhunt.main.reply.</param>
@@ -667,6 +670,13 @@ public sealed record BoardShowRequest(
 public sealed record BoardShowEvent(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("params")] BoardShowRequest Params);
+
+public sealed record BoardUrlRequest();
+
+/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
+public sealed record BoardUrlEvent(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("params")] BoardUrlRequest Params);
 
 [JsonConverter(typeof(JsonStringEnumConverter<PickFileRequestMode>))]
 public enum PickFileRequestMode
@@ -739,6 +749,7 @@ public static class JobHuntMethodNames
     public const string BoardsOpenSignIn = "jobhunt.boards.openSignIn";
     public const string BoardsSignIn = "jobhunt.boards.signIn";
     public const string BoardsOpenPosting = "jobhunt.boards.openPosting";
+    public const string BoardsNavigated = "jobhunt.boards.navigated";
     public const string SearchSave = "jobhunt.search.save";
     public const string SearchPreview = "jobhunt.search.preview";
     public const string SearchPreviewUrls = "jobhunt.search.previewUrls";
@@ -775,6 +786,7 @@ public static class JobHuntEventNames
     public const string BoardOpen = "board.open";
     public const string BoardClose = "board.close";
     public const string BoardShow = "board.show";
+    public const string BoardUrl = "board.url";
     public const string ShellPickFile = "shell.pickFile";
     public const string ShellOpenExternal = "shell.openExternal";
     public const string ShellOpenPath = "shell.openPath";

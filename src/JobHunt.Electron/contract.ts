@@ -67,6 +67,11 @@ export default defineContract({
       result: done,
       description: "Shows a job posting in the board view.",
     },
+    "jobhunt.boards.navigated": {
+      params: t.object({ userId: t.integer(), boardId: t.string(), url: t.string() }),
+      result: done,
+      description: "Main tells the UiHost that an applicant's board view moved to another page.",
+    },
 
     "jobhunt.search.save": {
       params: t.object({ search: searchProfile }),
@@ -120,7 +125,7 @@ export default defineContract({
         result: t.optional(
           t
             .object({
-              url: t.optional(t.string().describe("board.open: the page the view opened on.")),
+              url: t.optional(t.string().describe("board.open and board.url: the page the view is on; left out when none is shown.")),
               path: t.optional(t.string().describe("shell.pickFile: the file picked; left out when cancelled.")),
               ok: t.optional(t.boolean().describe("shell.confirm: whether the person agreed.")),
             })
@@ -152,13 +157,13 @@ export default defineContract({
           userId: t.integer(),
           boardId: t.string(),
           homeUrl: t.string(),
-          profileDirectory: t.string().describe("The applicant's own browser profile folder for the view."),
           declutterScript: t.string().describe("Script the view runs on each page to hide the board's clutter."),
         })
         .named("BoardOpenRequest"),
     ),
     "board.close": mainRequest(t.object({}).named("BoardCloseRequest")),
     "board.show": mainRequest(t.object({ url: t.string() }).named("BoardShowRequest")),
+    "board.url": mainRequest(t.object({}).named("BoardUrlRequest")),
     "shell.pickFile": mainRequest(
       t
         .object({

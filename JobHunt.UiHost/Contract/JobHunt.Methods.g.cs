@@ -63,6 +63,10 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.BoardsOpenPosting)]
     Task<Done> BoardsOpenPostingAsync(JobhuntBoardsOpenPostingParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Main tells the UiHost that an applicant's board view moved to another page.</summary>
+    [HostMethod(JobHuntMethodNames.BoardsNavigated)]
+    Task<Done> BoardsNavigatedAsync(JobhuntBoardsNavigatedParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Saves the active applicant's job requirements.</summary>
     [HostMethod(JobHuntMethodNames.SearchSave)]
     Task<Done> SearchSaveAsync(JobhuntSearchSaveParams parameters, CancellationToken cancellationToken);

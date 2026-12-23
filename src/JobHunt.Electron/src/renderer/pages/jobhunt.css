@@ -35,12 +35,34 @@ body,
 
 .jobhunt-board {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.jobhunt-board__address {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.jobhunt-board__host {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The board view is drawn over the page, so toasts stay on the panel's side. */
+.ma-toast-host--bottom-end {
+  right: auto;
+  left: var(--ma-space-8);
 }
 
 .jobhunt-board__placeholder {
+  place-self: center;
   max-width: 420px;
   color: var(--ma-muted);
   text-align: center;

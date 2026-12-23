@@ -1424,6 +1424,35 @@
         "additionalProperties": false
       }
     },
+    "jobhunt.boards.navigated": {
+      "description": "Main tells the UiHost that an applicant's board view moved to another page.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer"
+          },
+          "boardId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "boardId",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
     "jobhunt.search.save": {
       "description": "Saves the active applicant's job requirements.",
       "params": {
@@ -2814,7 +2843,7 @@
             "properties": {
               "url": {
                 "type": "string",
-                "description": "board.open: the page the view opened on."
+                "description": "board.open and board.url: the page the view is on; left out when none is shown."
               },
               "path": {
                 "type": "string",
@@ -5034,10 +5063,6 @@
             "homeUrl": {
               "type": "string"
             },
-            "profileDirectory": {
-              "type": "string",
-              "description": "The applicant's own browser profile folder for the view."
-            },
             "declutterScript": {
               "type": "string",
               "description": "Script the view runs on each page to hide the board's clutter."
@@ -5047,7 +5072,6 @@
             "userId",
             "boardId",
             "homeUrl",
-            "profileDirectory",
             "declutterScript"
           ],
           "additionalProperties": false
@@ -5096,6 +5120,26 @@
           "required": [
             "url"
           ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "board.url": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Echoed back in jobhunt.main.reply."
+        },
+        "params": {
+          "type": "object",
+          "properties": {},
+          "required": [],
           "additionalProperties": false
         }
       },

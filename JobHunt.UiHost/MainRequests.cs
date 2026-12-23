@@ -11,7 +11,7 @@ public sealed class MainRequestOptions
 }
 
 /// <summary>
-/// Requests to Electron's main process (board.open, board.close, board.show, shell.pickFile,
+/// Requests to Electron's main process (board.open, board.close, board.show, board.url, shell.pickFile,
 /// shell.openExternal, shell.openPath, shell.confirm, shell.inform). The Bridge protocol has no
 /// host-to-client call, so a request is the event <c>event.&lt;method&gt;</c> carrying
 /// <c>{ id, params }</c>, and main answers with <c>jobhunt.main.reply { id, result?, error? }</c>.
