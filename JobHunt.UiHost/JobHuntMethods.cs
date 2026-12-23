@@ -132,8 +132,13 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
         return Ok;
     }
 
+    /// <summary>Opens only a document the session itself listed: the page can't have it open a path of its own.</summary>
     public Task<Done> DocumentsOpenAsync(JobhuntDocumentsOpenParams parameters, CancellationToken cancellationToken)
     {
+        var listed = session.Snapshot.Jobs.Jobs.SelectMany(j => new[] { j.ResumePath, j.CoverLetterPath })
+            .Concat(session.Snapshot.Applications.Applications.SelectMany(a => new[] { a.ResumePath, a.CoverLetterPath }));
+        if (parameters.Path.Length == 0 || !listed.Contains(parameters.Path, StringComparer.Ordinal))
+            throw new HostMethodException(JsonRpcErrorCodes.Forbidden, "That isn't one of this applicant's documents.");
         session.OpenDocument(parameters.Path);
         return Task.FromResult(Ok);
     }

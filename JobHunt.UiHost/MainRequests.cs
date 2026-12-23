@@ -15,10 +15,10 @@ public sealed class MainRequestOptions
 }
 
 /// <summary>
-/// Requests to Electron's main process (board.open, board.close, board.show, board.url, board.hasCookie, shell.pickFile,
-/// shell.openExternal, shell.openPath, shell.confirm, shell.inform). The Bridge protocol has no
+/// Requests to Electron: its main process (board.open, board.close, board.show, board.url, board.hasCookie,
+/// shell.openExternal, shell.openPath) or its window (shell.pickFile, shell.confirm, shell.inform). The Bridge protocol has no
 /// host-to-client call, so a request is the event <c>event.&lt;method&gt;</c> carrying
-/// <c>{ id, params }</c>, and main answers with <c>jobhunt.main.reply { id, result?, error? }</c>.
+/// <c>{ id, params }</c>, and Electron answers with <c>jobhunt.main.reply { id, result?, error? }</c>.
 /// Board views exist only once main has said <c>jobhunt.main.ready</c>.
 /// </summary>
 public sealed class MainRequests(IElectronEvents events, ILogger<MainRequests> log)

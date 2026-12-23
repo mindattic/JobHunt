@@ -24,8 +24,10 @@ const optionalBoardId = t.object({
 }).named("OptionalBoardIdParams");
 
 /**
- * A request to Electron's main process. The Bridge protocol has no host-to-client call, so the UiHost publishes the
- * event with a fresh id and main answers jobhunt.main.reply with that id (JH-T110; M.COMP-T716 replaces this).
+ * A request to Electron. The Bridge protocol has no host-to-client call, so the UiHost publishes the event with a
+ * fresh id and is answered through jobhunt.main.reply with that id (JH-T110; M.COMP-T716 replaces this). Main answers
+ * board.*, shell.openExternal and shell.openPath; the renderer answers the ones that ask the person: shell.pickFile
+ * (FilePicker), shell.confirm and shell.inform (ShellDialogs).
  */
 const mainRequest = <P extends ReturnType<typeof t.object>>(params: P) =>
   t.object({ id: t.string().describe("Echoed back in jobhunt.main.reply."), params });
@@ -111,7 +113,7 @@ export default defineContract({
     "jobhunt.documents.open": {
       params: t.object({ path: t.string() }),
       result: done,
-      description: "Opens a tailored resume or cover letter.",
+      description: "Opens a tailored resume or cover letter; only one the best fits or applications list.",
     },
     "jobhunt.apply.start": { params: t.object({}), result: done, description: "Applies to the selected jobs." },
 
@@ -153,10 +155,10 @@ export default defineContract({
             })
             .named("MainReplyResult"),
         ),
-        error: t.optional(t.string().describe("Why main couldn't do it.")),
+        error: t.optional(t.string().describe("Why it couldn't be done.")),
       }),
       result: t.object({ handled: t.boolean().describe("False when nothing waited for this id.") }),
-      description: "Main's answer to one of its requests (the events board.* and shell.*).",
+      description: "Electron's answer to one of the UiHost's requests (the events board.* and shell.*).",
     },
   },
   state: {

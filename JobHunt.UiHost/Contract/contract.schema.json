@@ -2739,7 +2739,7 @@
       }
     },
     "jobhunt.documents.open": {
-      "description": "Opens a tailored resume or cover letter.",
+      "description": "Opens a tailored resume or cover letter; only one the best fits or applications list.",
       "params": {
         "type": "object",
         "properties": {
@@ -2865,7 +2865,7 @@
       }
     },
     "jobhunt.main.reply": {
-      "description": "Main's answer to one of its requests (the events board.* and shell.*).",
+      "description": "Electron's answer to one of the UiHost's requests (the events board.* and shell.*).",
       "params": {
         "type": "object",
         "properties": {
@@ -2902,7 +2902,7 @@
           },
           "error": {
             "type": "string",
-            "description": "Why main couldn't do it."
+            "description": "Why it couldn't be done."
           }
         },
         "required": [

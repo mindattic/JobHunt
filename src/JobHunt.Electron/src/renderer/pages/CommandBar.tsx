@@ -1,12 +1,12 @@
 import { Badge, Button } from "@mindattic/electron-react";
-import { host } from "../host";
+import { host, WAIT_FOR_PERSON } from "../host";
 
 /** The command bar under both panes (MainWindow.xaml): Hunt now, the status line, the dry-run badge and Apply. */
 export function CommandBar() {
   const status = host.useHostState("jobhunt.status");
   const startHunt = host.useHostCall("jobhunt.hunt.start");
   const stopHunt = host.useHostCall("jobhunt.hunt.stop");
-  const apply = host.useHostCall("jobhunt.apply.start");
+  const apply = host.useHostCall("jobhunt.apply.start", WAIT_FOR_PERSON);
   const hunting = status?.hunting ?? false;
   const selected = status?.selectedCount ?? 0;
 

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Infer } from "@mindattic/electron-bridge/contract";
 import { Button, Card, Select, confirm, toast, type ListOption } from "@mindattic/electron-react";
 import { userProfile, type boardInfo } from "../../../../contract.core.g";
-import { host } from "../../host";
+import { host, WAIT_FOR_PERSON } from "../../host";
 import { requirementsEdits } from "../requirements/requirementsEdits";
 import { BoardSignIns, withBoardAccounts } from "./BoardSignIns";
 import { ProfileForm, withDefaults } from "./ProfileForm";
@@ -97,7 +97,7 @@ export function ApplicantPage() {
   const snapshot = host.useHostState("jobhunt.profile");
   const status = host.useHostState("jobhunt.status");
   const switchUser = host.useHostCall("jobhunt.users.switch");
-  const deleteUser = host.useHostCall("jobhunt.users.delete");
+  const deleteUser = host.useHostCall("jobhunt.users.delete", WAIT_FOR_PERSON);
   const saveProfile = host.useHostCall("jobhunt.profile.save");
 
   const saved = snapshot?.profile ?? null;
@@ -186,15 +186,9 @@ export function ApplicantPage() {
     focusFirstField();
   };
 
-  const onDelete = async () => {
-    if (activeId === null) return;
-    const name = list.find((user) => user.id === activeId)?.displayName || "this applicant";
-    const ok = await confirm({
-      title: "Delete applicant?",
-      message: `Delete ${name}? Settings can restore them.`,
-      confirmLabel: "Delete",
-    });
-    if (ok) void deleteUser.call({ id: activeId });
+  // The UiHost asks first (ShellDialogs).
+  const onDelete = () => {
+    if (activeId !== null) void deleteUser.call({ id: activeId });
   };
 
   const onSave = () => {
@@ -237,7 +231,7 @@ export function ApplicantPage() {
           id="user-delete"
           disabled={activeId === null || draft || hunting}
           busy={deleteUser.loading}
-          onClick={() => void onDelete()}
+          onClick={onDelete}
         >
           Delete
         </Button>

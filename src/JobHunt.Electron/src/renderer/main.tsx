@@ -7,7 +7,7 @@ import { MainPage } from "./pages/MainPage";
 import { backupSection } from "./pages/settings/BackupSection";
 import { deletedApplicants } from "./pages/settings/DeletedApplicants";
 import { jobHuntSettings } from "./pages/settings/JobHuntSettings";
-import { ShellConfirm } from "./ShellConfirm";
+import { ShellDialogs } from "./ShellDialogs";
 
 const app = defineApp({
   name: "JobHunt",
@@ -19,7 +19,7 @@ const app = defineApp({
 const answerers = (
   <>
     <FilePicker />
-    <ShellConfirm />
+    <ShellDialogs />
   </>
 );
 

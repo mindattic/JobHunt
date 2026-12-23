@@ -6,12 +6,20 @@ import { app, type WebContents } from "electron";
 import type contract from "../../contract";
 import { BOARD_BROWSER, boardInstance } from "../boardView";
 import { debugPort } from "./debugPort";
+import { openExternal, openPath } from "./shellOpen";
 
 type Contract = typeof contract;
 type BoardOpenRequest = EventOf<Contract, "board.open">["params"];
 type BoardHasCookieRequest = EventOf<Contract, "board.hasCookie">["params"];
 type Reply = NonNullable<ParamsOf<Contract, "jobhunt.main.reply">["result"]>;
-type BoardRequest = "board.open" | "board.close" | "board.show" | "board.url" | "board.hasCookie";
+type MainRequest =
+  | "board.open"
+  | "board.close"
+  | "board.show"
+  | "board.url"
+  | "board.hasCookie"
+  | "shell.openExternal"
+  | "shell.openPath";
 
 /** The UiHost gives a board request 30 s, and board.open 3 minutes (MainRequestOptions); main answers before that. */
 const CLOSE_TIMEOUT_MS = 10_000;
@@ -33,8 +41,9 @@ export const boardBrowser: BrowserOptions = {
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
- * Answers the UiHost's board.* requests. The renderer's BoardArea places the active applicant's view, which the kit
- * then makes; main hides the board's clutter in it, opens the board's home page and reports where it goes.
+ * Answers the UiHost's board.* requests, and shell.openExternal and shell.openPath. The renderer's BoardArea places the
+ * active applicant's view, which the kit then makes; main hides the board's clutter in it, opens the board's home page
+ * and reports where it goes.
  */
 export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void {
   const log = kit.logger.forCategory("boards");
@@ -66,7 +75,7 @@ export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void 
   const connection = new BridgeConnection(client, { retryUnauthorizedOnce: true });
   const events = new BridgeEvents(client);
 
-  const answer = <E extends BoardRequest>(
+  const answer = <E extends MainRequest>(
     name: E,
     run: (params: EventOf<Contract, E>["params"]) => Promise<Reply> | Reply,
   ) => {
@@ -108,6 +117,14 @@ export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void 
     return url === undefined ? {} : { url };
   });
   answer("board.hasCookie", async (request) => ({ ok: await boards.hasCookie(request) }));
+  answer("shell.openExternal", async ({ url }) => {
+    await openExternal(url);
+    return {};
+  });
+  answer("shell.openPath", async ({ path }) => {
+    await openPath(path);
+    return {};
+  });
 
   // Every new connection may be a restarted UiHost, which knows of no view yet.
   connection.status.subscribe(({ state }) => {

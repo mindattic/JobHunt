@@ -1,9 +1,6 @@
 import { Button } from "@mindattic/electron-react";
-import { host } from "../../host";
+import { host, WAIT_FOR_PERSON } from "../../host";
 import { useErrorToast } from "./useErrorToast";
-
-/** The calls answer only once the person has dealt with the file dialog, so they get a day, not the default 30 s. */
-const WAIT_FOR_PERSON = { timeoutMs: 24 * 60 * 60 * 1000 };
 
 export interface ProfileTransferProps {
   /** Whether there is a saved applicant to export. */

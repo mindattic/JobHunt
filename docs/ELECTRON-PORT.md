@@ -115,7 +115,7 @@ JSON-RPC error.
 | `saveAndHunt` / `stopHunt` | `panel.js:139` / `:136` | `search` | `jobhunt.hunt.start` (saves first) / `jobhunt.hunt.stop` |
 | `select` | `panel.js:190` | `userId`, `jobIds` | `jobhunt.jobs.select` |
 | `openPosting` | `panel.js:213`, `requirements.js:83` | `url` (board host only) | `jobhunt.boards.openPosting` |
-| `openDocument` | `panel.js:239` | `path` (inside the documents root only) | `jobhunt.documents.open` (UiHost checks the root, asks main `shell.openPath`) |
+| `openDocument` | `panel.js:239` | `path` (inside the documents root only) | `jobhunt.documents.open` (UiHost opens only a document it listed, inside the root, and asks main `shell.openPath`) |
 | `openVault` | `panel.js:274` | none | `jobhunt.settings.openVault` |
 | `exportProfile` / `importProfile` | `panel.js:127` / `:126` | none | `jobhunt.profile.export` / `jobhunt.profile.import` (main `shell.pickFile`) |
 | `exportBackup` / `importBackup` | `panel.js:275` / `:276` | none | `jobhunt.backup.export` / `jobhunt.backup.import` |

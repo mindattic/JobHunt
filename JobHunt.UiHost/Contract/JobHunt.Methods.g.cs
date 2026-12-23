@@ -91,7 +91,7 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.JobsSelect)]
     Task<Done> JobsSelectAsync(JobhuntJobsSelectParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Opens a tailored resume or cover letter.</summary>
+    /// <summary>Opens a tailored resume or cover letter; only one the best fits or applications list.</summary>
     [HostMethod(JobHuntMethodNames.DocumentsOpen)]
     Task<Done> DocumentsOpenAsync(JobhuntDocumentsOpenParams parameters, CancellationToken cancellationToken);
 
@@ -119,7 +119,7 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.MainReady)]
     Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Main's answer to one of its requests (the events board.* and shell.*).</summary>
+    /// <summary>Electron's answer to one of the UiHost's requests (the events board.* and shell.*).</summary>
     [HostMethod(JobHuntMethodNames.MainReply)]
     Task<JobhuntMainReplyResult> MainReplyAsync(JobhuntMainReplyParams parameters, CancellationToken cancellationToken);
 }
