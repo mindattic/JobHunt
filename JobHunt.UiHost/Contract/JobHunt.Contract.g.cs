@@ -326,10 +326,12 @@ public sealed record OptionalBoardIdParams(
 public sealed record JobhuntBoardsOpenPostingParams(
     [property: JsonPropertyName("url")] string Url);
 
+/// <param name="Loaded">True once the page has finished loading; false when the view has just moved to it.</param>
 public sealed record JobhuntBoardsNavigatedParams(
     [property: JsonPropertyName("userId")] long UserId,
     [property: JsonPropertyName("boardId")] string BoardId,
-    [property: JsonPropertyName("url")] string Url);
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("loaded")] bool Loaded);
 
 [JsonConverter(typeof(JsonStringEnumConverter<WorkplaceType>))]
 public enum WorkplaceType
@@ -466,7 +468,9 @@ public sealed record JobhuntMainReadyParams();
 public sealed record MainReplyResult(
     [property: JsonPropertyName("url"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url = null,
     [property: JsonPropertyName("path"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Path = null,
-    [property: JsonPropertyName("ok"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Ok = null);
+    [property: JsonPropertyName("ok"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Ok = null,
+    [property: JsonPropertyName("targetId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TargetId = null,
+    [property: JsonPropertyName("debugPort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? DebugPort = null);
 
 /// <param name="Id">The id of the request answered.</param>
 public sealed record JobhuntMainReplyParams(
@@ -678,6 +682,15 @@ public sealed record BoardUrlEvent(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("params")] BoardUrlRequest Params);
 
+public sealed record BoardHasCookieRequest(
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("name")] string Name);
+
+/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
+public sealed record BoardHasCookieEvent(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("params")] BoardHasCookieRequest Params);
+
 [JsonConverter(typeof(JsonStringEnumConverter<PickFileRequestMode>))]
 public enum PickFileRequestMode
 {
@@ -787,6 +800,7 @@ public static class JobHuntEventNames
     public const string BoardClose = "board.close";
     public const string BoardShow = "board.show";
     public const string BoardUrl = "board.url";
+    public const string BoardHasCookie = "board.hasCookie";
     public const string ShellPickFile = "shell.pickFile";
     public const string ShellOpenExternal = "shell.openExternal";
     public const string ShellOpenPath = "shell.openPath";

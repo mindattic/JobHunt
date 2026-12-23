@@ -1425,7 +1425,7 @@
       }
     },
     "jobhunt.boards.navigated": {
-      "description": "Main tells the UiHost that an applicant's board view moved to another page.",
+      "description": "Main tells the UiHost that an applicant's board view moved to another page, or finished loading one.",
       "params": {
         "type": "object",
         "properties": {
@@ -1437,12 +1437,17 @@
           },
           "url": {
             "type": "string"
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "True once the page has finished loading; false when the view has just moved to it."
           }
         },
         "required": [
           "userId",
           "boardId",
-          "url"
+          "url",
+          "loaded"
         ],
         "additionalProperties": false
       },
@@ -2815,7 +2820,7 @@
       }
     },
     "jobhunt.main.ready": {
-      "description": "Main can host board views now; the UiHost shows the active applicant's.",
+      "description": "Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.",
       "params": {
         "type": "object",
         "properties": {},
@@ -2851,7 +2856,15 @@
               },
               "ok": {
                 "type": "boolean",
-                "description": "shell.confirm: whether the person agreed."
+                "description": "shell.confirm: whether the person agreed. board.hasCookie: whether the view holds the cookie."
+              },
+              "targetId": {
+                "type": "string",
+                "description": "board.open: the view's DevTools target id, the only one to attach to."
+              },
+              "debugPort": {
+                "type": "integer",
+                "description": "board.open: the DevTools port on 127.0.0.1; left out in a tour, which opens none."
               }
             },
             "required": [],
@@ -5140,6 +5153,36 @@
           "type": "object",
           "properties": {},
           "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "board.hasCookie": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Echoed back in jobhunt.main.reply."
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "url",
+            "name"
+          ],
           "additionalProperties": false
         }
       },

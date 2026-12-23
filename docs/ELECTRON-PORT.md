@@ -78,6 +78,23 @@ become kit dialogs and `shell.pickFile`.
 `createApp({ window: { width: 1600, height: 1000, minWidth: 1000, minHeight: 600 } })`, title `JobHunt`.
 F11 (panel) and F10 (board) open dev tools in Debug only (`MainWindow.xaml.cs:111-118`).
 
+## DevTools port (JH-T148)
+
+The UiHost drives the board views over Chromium's DevTools port (CDP), so `JobHunt.Electron` **has the port open for the
+whole run**: Chromium can only open it at startup, not per board or per hunt.
+
+- **Port:** 9367 (the WPF board panes' port), or a free one when another program has it (`src/main/debugPort.ts`).
+  A `--remote-debugging-port` on the command line wins. A tour opens none: its boards are shown but not driven.
+- **Reach:** bound to 127.0.0.1 only. `--remote-allow-origins` is never set, so Chromium refuses a WebSocket from a web
+  page (403). It has no password: any program running on this computer can reach the board pages, signed in as the
+  applicant, and the app's own page. The WPF app is as open: 9366 (panel) and 9367 (boards), also unauthenticated, on
+  127.0.0.1 and for as long as it runs (`Auto.WebNav/AutoWebNav.WebView2/LiveObservation.cs`).
+- **Which page:** `board.open` answers with the view's target id and the port, and `ElectronBoardViews` attaches to that
+  id only, never by address or by "the first page": two applicants can have the same board open. When the port or the
+  target isn't there, the board fails to start and a toast says why. A view that closes itself is opened again by
+  `board.open` and attached to by its new id.
+- **Cookies:** `board.hasCookie` answers whether the view holds the board's session cookie; the value stays in main.
+
 ## Panel to host messages (become contract calls)
 
 The panel posts `{ action, ... }` with `window.chrome.webview.postMessage` (`panel.js:15`); `MainWindow.OnPanelMessage`

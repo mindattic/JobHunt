@@ -68,9 +68,14 @@ export default defineContract({
       description: "Shows a job posting in the board view.",
     },
     "jobhunt.boards.navigated": {
-      params: t.object({ userId: t.integer(), boardId: t.string(), url: t.string() }),
+      params: t.object({
+        userId: t.integer(),
+        boardId: t.string(),
+        url: t.string(),
+        loaded: t.boolean().describe("True once the page has finished loading; false when the view has just moved to it."),
+      }),
       result: done,
-      description: "Main tells the UiHost that an applicant's board view moved to another page.",
+      description: "Main tells the UiHost that an applicant's board view moved to another page, or finished loading one.",
     },
 
     "jobhunt.search.save": {
@@ -117,7 +122,8 @@ export default defineContract({
     "jobhunt.main.ready": {
       params: t.object({}),
       result: done,
-      description: "Main can host board views now; the UiHost shows the active applicant's.",
+      description:
+        "Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.",
     },
     "jobhunt.main.reply": {
       params: t.object({
@@ -127,7 +133,13 @@ export default defineContract({
             .object({
               url: t.optional(t.string().describe("board.open and board.url: the page the view is on; left out when none is shown.")),
               path: t.optional(t.string().describe("shell.pickFile: the file picked; left out when cancelled.")),
-              ok: t.optional(t.boolean().describe("shell.confirm: whether the person agreed.")),
+              ok: t.optional(
+                t.boolean().describe("shell.confirm: whether the person agreed. board.hasCookie: whether the view holds the cookie."),
+              ),
+              targetId: t.optional(t.string().describe("board.open: the view's DevTools target id, the only one to attach to.")),
+              debugPort: t.optional(
+                t.integer().describe("board.open: the DevTools port on 127.0.0.1; left out in a tour, which opens none."),
+              ),
             })
             .named("MainReplyResult"),
         ),
@@ -164,6 +176,7 @@ export default defineContract({
     "board.close": mainRequest(t.object({}).named("BoardCloseRequest")),
     "board.show": mainRequest(t.object({ url: t.string() }).named("BoardShowRequest")),
     "board.url": mainRequest(t.object({}).named("BoardUrlRequest")),
+    "board.hasCookie": mainRequest(t.object({ url: t.string(), name: t.string() }).named("BoardHasCookieRequest")),
     "shell.pickFile": mainRequest(
       t
         .object({

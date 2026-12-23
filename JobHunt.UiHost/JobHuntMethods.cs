@@ -88,7 +88,7 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
 
     public Task<Done> BoardsNavigatedAsync(JobhuntBoardsNavigatedParams parameters, CancellationToken cancellationToken)
     {
-        views.Navigated((int)parameters.UserId, parameters.BoardId, parameters.Url);
+        views.Navigated((int)parameters.UserId, parameters.BoardId, parameters.Url, parameters.Loaded);
         return Task.FromResult(Ok);
     }
 
@@ -164,10 +164,11 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
     }
 
     // Electron main's side of MainRequests
-    /// <summary>Main can host board views now: show the active applicant's.</summary>
+    /// <summary>Main can host board views now, or replaced one that closed: show the active applicant's.</summary>
     public async Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken)
     {
         main.MarkReady();
+        await views.ReattachAsync();
         await session.ShowBoardsAsync();
         return Ok;
     }

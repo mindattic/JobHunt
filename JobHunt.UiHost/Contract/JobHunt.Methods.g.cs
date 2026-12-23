@@ -63,7 +63,7 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.BoardsOpenPosting)]
     Task<Done> BoardsOpenPostingAsync(JobhuntBoardsOpenPostingParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Main tells the UiHost that an applicant's board view moved to another page.</summary>
+    /// <summary>Main tells the UiHost that an applicant's board view moved to another page, or finished loading one.</summary>
     [HostMethod(JobHuntMethodNames.BoardsNavigated)]
     Task<Done> BoardsNavigatedAsync(JobhuntBoardsNavigatedParams parameters, CancellationToken cancellationToken);
 
@@ -111,7 +111,7 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.BackupImport)]
     Task<Done> BackupImportAsync(JobhuntBackupImportParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Main can host board views now; the UiHost shows the active applicant's.</summary>
+    /// <summary>Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.</summary>
     [HostMethod(JobHuntMethodNames.MainReady)]
     Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken);
 

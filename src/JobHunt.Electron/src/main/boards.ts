@@ -5,11 +5,13 @@ import type { BackendSupervisor, BrowserOptions, MindAtticApp } from "@mindattic
 import { app, type WebContents } from "electron";
 import type contract from "../../contract";
 import { BOARD_BROWSER, boardInstance } from "../boardView";
+import { debugPort } from "./debugPort";
 
 type Contract = typeof contract;
 type BoardOpenRequest = EventOf<Contract, "board.open">["params"];
+type BoardHasCookieRequest = EventOf<Contract, "board.hasCookie">["params"];
 type Reply = NonNullable<ParamsOf<Contract, "jobhunt.main.reply">["result"]>;
-type BoardRequest = "board.open" | "board.close" | "board.show" | "board.url";
+type BoardRequest = "board.open" | "board.close" | "board.show" | "board.url" | "board.hasCookie";
 
 /** The UiHost gives a board request 30 s (MainRequestOptions.BoardTimeout); main answers before that. */
 const VIEW_TIMEOUT_MS = 10_000;
@@ -33,11 +35,21 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
  */
 export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void {
   const log = kit.logger.forCategory("boards");
-  const boards = new BoardViews(kit, log, (moved) => {
-    connection.call("jobhunt.boards.navigated", moved).catch((error: unknown) => {
-      log("warn", `The UiHost wasn't told of a page: ${messageOf(error)}`);
+  const ready = (): void => {
+    connection.call("jobhunt.main.ready", {}, { timeoutMs: READY_TIMEOUT_MS }).catch((error: unknown) => {
+      log("warn", `The UiHost couldn't show the boards: ${messageOf(error)}`);
     });
-  });
+  };
+  const boards = new BoardViews(
+    kit,
+    log,
+    (moved) => {
+      connection.call("jobhunt.boards.navigated", moved).catch((error: unknown) => {
+        log("warn", `The UiHost wasn't told of a page: ${messageOf(error)}`);
+      });
+    },
+    ready,
+  );
 
   const client = new BridgeClient({
     transport: async () => {
@@ -71,7 +83,15 @@ export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void 
       });
     });
   };
-  answer("board.open", async (request) => ({ url: await boards.open(request) }));
+  answer("board.open", async (request) => {
+    const contents = await boards.open(request);
+    const port = debugPort();
+    return {
+      url: contents.getURL() || request.homeUrl,
+      targetId: contents.getOrCreateDevToolsTargetId(),
+      ...(port === undefined ? {} : { debugPort: port }),
+    };
+  });
   answer("board.close", async () => {
     await boards.close();
     return {};
@@ -84,13 +104,11 @@ export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void 
     const url = boards.url;
     return url === undefined ? {} : { url };
   });
+  answer("board.hasCookie", async (request) => ({ ok: await boards.hasCookie(request) }));
 
   // Every new connection may be a restarted UiHost, which knows of no view yet.
   connection.status.subscribe(({ state }) => {
-    if (state !== "open") return;
-    connection.call("jobhunt.main.ready", {}, { timeoutMs: READY_TIMEOUT_MS }).catch((error: unknown) => {
-      log("warn", `The UiHost couldn't show the boards: ${messageOf(error)}`);
-    });
+    if (state === "open") ready();
   });
   app.on("will-quit", () => {
     connection.stop();
@@ -103,12 +121,15 @@ type Log = ReturnType<MindAtticApp["logger"]["forCategory"]>;
 class BoardViews {
   /** The views main has set up, by instance; they stay open while their applicant is the active one. */
   readonly #views = new Map<string, WebContents>();
+  readonly #opening = new Map<string, Promise<WebContents>>();
   #shown: string | undefined;
 
   constructor(
     private readonly kit: MindAtticApp,
     private readonly log: Log,
     private readonly navigated: (moved: ParamsOf<Contract, "jobhunt.boards.navigated">) => void,
+    /** A view that closed itself has a new page, which the UiHost has yet to attach to. */
+    private readonly replaced: () => void,
   ) {}
 
   /** The page of the view being shown; undefined when none is. */
@@ -116,20 +137,37 @@ class BoardViews {
     return this.#current()?.getURL();
   }
 
+  /** True when the view being shown holds a live cookie; its value never leaves main. */
+  async hasCookie({ url, name }: BoardHasCookieRequest): Promise<boolean> {
+    const contents = this.#current();
+    if (!contents) return false;
+    const cookies = await contents.session.cookies.get({ url, name });
+    return cookies.some((cookie) => cookie.value !== "");
+  }
+
   /** Shows the applicant's view of the board, on the board's home page the first time, and returns its page. */
-  async open(request: BoardOpenRequest): Promise<string> {
+  async open(request: BoardOpenRequest): Promise<WebContents> {
     const instance = boardInstance(request.userId, request.boardId);
     this.#shown = instance;
+    // Asked again while it opens (a replaced view, a reconnected UiHost): one set-up, one answer.
+    const opening = this.#opening.get(instance);
+    if (opening) return opening;
     const open = this.#views.get(instance);
-    if (open) return open.getURL();
+    if (open) return open;
 
+    const started = this.#start(instance, request).finally(() => this.#opening.delete(instance));
+    this.#opening.set(instance, started);
+    return started;
+  }
+
+  async #start(instance: string, request: BoardOpenRequest): Promise<WebContents> {
     const contents = await this.#placed(instance);
     this.#views.set(instance, contents);
     contents.once("destroyed", () => {
       if (this.#views.get(instance) === contents) this.#views.delete(instance);
       // close() clears #shown first, so a page that closed itself gets a new view on the board's home page.
       if (this.#shown !== instance || !this.kit.mainWindow) return;
-      this.open(request).catch((error: unknown) => {
+      this.open(request).then(this.replaced, (error: unknown) => {
         this.log("warn", `${request.boardId}: its view didn't open again: ${messageOf(error)}`);
       });
     });
@@ -138,7 +176,7 @@ class BoardViews {
     // A failed load is shown in the view, and a slow page goes on loading there.
     await Promise.race([contents.loadURL(request.homeUrl).catch(() => undefined), delay(HOME_TIMEOUT_MS)]);
     if (contents.isDestroyed()) throw new Error("The board view closed while it was opening.");
-    return contents.getURL() || request.homeUrl;
+    return contents;
   }
 
   /** Ends every view, so the next applicant never meets the last one's; their sign-ins stay on disk. */
@@ -182,10 +220,13 @@ class BoardViews {
 
   #report(contents: WebContents, { userId, boardId }: BoardOpenRequest): void {
     contents.on("did-navigate", (_event, url) => {
-      this.navigated({ userId, boardId, url });
+      this.navigated({ userId, boardId, url, loaded: false });
     });
     contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
-      if (isMainFrame) this.navigated({ userId, boardId, url });
+      if (isMainFrame) this.navigated({ userId, boardId, url, loaded: false });
+    });
+    contents.on("did-finish-load", () => {
+      this.navigated({ userId, boardId, url: contents.getURL(), loaded: true });
     });
   }
 

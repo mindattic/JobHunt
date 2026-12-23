@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AutoWebNav.WebView2" Version="4.0.0" />
+    <PackageReference Include="AutoWebNav.WebView2" Version="6.0.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3179.45" />
     <!-- From C:\LocalNuGet: the shared MindAttic dark theme, packed from MindAttic.Components. -->
     <PackageReference Include="MindAttic.Components.Wpf" Version="19.0.0" />
