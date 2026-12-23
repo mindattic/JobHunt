@@ -5,9 +5,9 @@ export type FormObject = Record<string, unknown>;
 
 /**
  * How a field is edited. Left out, it comes from the field's schema: string text, integer or number a number, boolean
- * a check box, enum a select, string array tags.
+ * a check box, enum a select, string array tags. "multi" is an array picked from `options` with check boxes.
  */
-export type FieldKind = "text" | "textarea" | "number" | "bool" | "select" | "tags" | "month" | "email" | "tel" | "url";
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "select" | "tags" | "multi" | "month" | "email" | "tel" | "url";
 
 export interface FieldNode {
   readonly key: string;
@@ -20,6 +20,8 @@ export interface FieldNode {
   readonly min?: number;
   readonly max?: number;
   readonly step?: number;
+  /** Decimal places kept; left out, as many as `step` has. */
+  readonly precision?: number;
   readonly wide?: boolean;
   readonly autoComplete?: string;
 }

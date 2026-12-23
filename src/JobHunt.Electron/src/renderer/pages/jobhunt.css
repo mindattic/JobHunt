@@ -61,6 +61,7 @@ body,
 }
 
 .jobhunt-applicant,
+.jobhunt-requirements,
 .jobhunt-sections,
 .jobhunt-list {
   display: flex;
@@ -120,4 +121,25 @@ body,
   display: flex;
   flex-wrap: wrap;
   gap: var(--ma-space-3);
+}
+
+.jobhunt-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-3) var(--ma-space-6);
+  margin-top: var(--ma-space-3);
+}
+
+.jobhunt-searches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobhunt-searches > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ma-space-4);
+  padding: var(--ma-space-2) 0;
 }

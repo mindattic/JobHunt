@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { asNode, type Schema, type SchemaNode, type Shape } from "@mindattic/electron-bridge/contract";
 import {
   Button,
@@ -284,7 +284,7 @@ interface FieldProps {
 
 function Field({ field, schema, value, onChange, error }: FieldProps) {
   const kind = kindOf(field, schema);
-  const wide = field.wide || kind === "textarea" || kind === "tags";
+  const wide = field.wide || kind === "textarea" || kind === "tags" || kind === "multi";
   const className = wide ? "jobhunt-field jobhunt-field--wide" : "jobhunt-field";
   const textValue = typeof value === "string" ? value : value == null ? "" : String(value);
 
@@ -294,7 +294,21 @@ function Field({ field, schema, value, onChange, error }: FieldProps) {
         <Checkbox checked={value === true} onCheckedChange={onChange}>
           {field.label}
         </Checkbox>
+        {field.help && <p className="jobhunt-help">{field.help}</p>}
       </div>
+    );
+  }
+
+  if (kind === "multi") {
+    return (
+      <CheckGroup
+        className={className}
+        label={field.label}
+        help={field.help}
+        options={optionsOf(field, schema)}
+        value={Array.isArray(value) ? (value as string[]) : []}
+        onChange={onChange}
+      />
     );
   }
 
@@ -318,6 +332,7 @@ function Field({ field, schema, value, onChange, error }: FieldProps) {
           min={field.min}
           max={field.max}
           step={field.step ?? (whole ? 1 : 0.01)}
+          precision={field.precision}
           onValueChange={(next) => {
             onChange(next ?? (nullable ? null : 0));
           }}
@@ -355,6 +370,49 @@ function Field({ field, schema, value, onChange, error }: FieldProps) {
     <FormRow className={className} layout="vertical" label={field.label} hint={field.help} error={error}>
       {control}
     </FormRow>
+  );
+}
+
+interface CheckGroupProps {
+  readonly className: string;
+  readonly label: string;
+  readonly help: string | undefined;
+  readonly options: readonly ListOption[];
+  readonly value: readonly string[];
+  readonly onChange: (next: string[]) => void;
+}
+
+/** A named group of check boxes; the values keep the order they were checked in (forms.js multi). */
+function CheckGroup({ className, label, help, options, value, onChange }: CheckGroupProps) {
+  const id = useId();
+  return (
+    <div
+      className={className}
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={help ? `${id}-help` : undefined}
+    >
+      <span id={`${id}-label`}>{label}</span>
+      <div className="jobhunt-checks">
+        {options.map((option) => (
+          <Checkbox
+            key={option.value}
+            checked={value.includes(option.value)}
+            onCheckedChange={(checked) => {
+              const others = value.filter((current) => current !== option.value);
+              onChange(checked ? [...others, option.value] : others);
+            }}
+          >
+            {option.label}
+          </Checkbox>
+        ))}
+      </div>
+      {help && (
+        <p id={`${id}-help`} className="jobhunt-help">
+          {help}
+        </p>
+      )}
+    </div>
   );
 }
 

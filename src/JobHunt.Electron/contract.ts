@@ -5,6 +5,7 @@ import {
   huntSnapshot,
   jobsSnapshot,
   profileSnapshot,
+  searchPreview,
   searchProfile,
   searchSnapshot,
   settingsSnapshot,
@@ -75,7 +76,12 @@ export default defineContract({
     "jobhunt.search.preview": {
       params: t.object({ search: searchProfile }),
       result: done,
-      description: "Saves the requirements and publishes the board search each keyword runs (jobhunt.search).",
+      description: "Saves the requirements and shows the first keyword's search in the board view.",
+    },
+    "jobhunt.search.previewUrls": {
+      params: t.object({ search: searchProfile }),
+      result: t.object({ preview: t.array(searchPreview) }),
+      description: "The board search each keyword of these requirements would run. Saves nothing and leaves the board view alone.",
     },
     "jobhunt.hunt.start": {
       params: t.object({ search: t.optional(searchProfile) }),

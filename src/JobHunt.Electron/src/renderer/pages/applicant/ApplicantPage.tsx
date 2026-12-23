@@ -3,6 +3,7 @@ import type { Infer } from "@mindattic/electron-bridge/contract";
 import { Button, Card, Select, confirm, toast, type ListOption } from "@mindattic/electron-react";
 import { userProfile } from "../../../../contract.core.g";
 import { host } from "../../host";
+import { requirementsEdits } from "../requirements/requirementsEdits";
 import { ProfileForm, withDefaults } from "./ProfileForm";
 import { DECLINE, SECTIONS, type FormObject } from "./profileSections";
 
@@ -94,6 +95,15 @@ export function ApplicantPage() {
       confirmLabel: "Discard",
     }));
 
+  /** Switching applicant also drops unsaved job requirements, so it asks about those too (panel.js confirmDiscard). */
+  const confirmSwitch = async () =>
+    (!dirty && !requirementsEdits.dirty) ||
+    (await confirm({
+      title: "Discard changes?",
+      message: "Discard your unsaved changes to this applicant or their job requirements?",
+      confirmLabel: "Discard",
+    }));
+
   const reset = (to: UserProfile) => {
     setWorking(to);
     setDirty(false);
@@ -115,7 +125,7 @@ export function ApplicantPage() {
       }
       return;
     }
-    if (await confirmDiscard()) void switchUser.call({ id });
+    if (await confirmSwitch()) void switchUser.call({ id });
   };
 
   const onAdd = async () => {

@@ -67,9 +67,13 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.SearchSave)]
     Task<Done> SearchSaveAsync(JobhuntSearchSaveParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Saves the requirements and publishes the board search each keyword runs (jobhunt.search).</summary>
+    /// <summary>Saves the requirements and shows the first keyword's search in the board view.</summary>
     [HostMethod(JobHuntMethodNames.SearchPreview)]
     Task<Done> SearchPreviewAsync(JobhuntSearchPreviewParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The board search each keyword of these requirements would run. Saves nothing and leaves the board view alone.</summary>
+    [HostMethod(JobHuntMethodNames.SearchPreviewUrls)]
+    Task<JobhuntSearchPreviewUrlsResult> SearchPreviewUrlsAsync(JobhuntSearchPreviewUrlsParams parameters, CancellationToken cancellationToken);
 
     /// <summary>Starts a hunt. With requirements, saves them first (Save &amp; hunt); without, the Hunt button.</summary>
     [HostMethod(JobHuntMethodNames.HuntStart)]

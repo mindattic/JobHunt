@@ -60,6 +60,7 @@ export function MainPage() {
               id="panel"
               className="jobhunt-panel"
               label="Sections"
+              keepMounted
               items={TABS}
               selectedKey={tab}
               onSelectedKeyChange={setTab}

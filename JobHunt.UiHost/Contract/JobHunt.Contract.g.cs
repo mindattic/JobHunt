@@ -425,6 +425,16 @@ public sealed record JobhuntSearchSaveParams(
 public sealed record JobhuntSearchPreviewParams(
     [property: JsonPropertyName("search")] SearchProfile Search);
 
+public sealed record JobhuntSearchPreviewUrlsParams(
+    [property: JsonPropertyName("search")] SearchProfile Search);
+
+public sealed record SearchPreview(
+    [property: JsonPropertyName("term")] string Term,
+    [property: JsonPropertyName("url")] string Url);
+
+public sealed record JobhuntSearchPreviewUrlsResult(
+    [property: JsonPropertyName("preview")] IReadOnlyList<SearchPreview> Preview);
+
 public sealed record JobhuntHuntStartParams(
     [property: JsonPropertyName("search"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SearchProfile? Search = null);
 
@@ -487,10 +497,6 @@ public sealed record ProfileSnapshot(
 public sealed record BoardStatusSnapshot(
     [property: JsonPropertyName("boardId")] string BoardId,
     [property: JsonPropertyName("signedIn")] bool? SignedIn);
-
-public sealed record SearchPreview(
-    [property: JsonPropertyName("term")] string Term,
-    [property: JsonPropertyName("url")] string Url);
 
 public sealed record SearchSnapshot(
     [property: JsonPropertyName("search")] SearchProfile? Search,
@@ -731,6 +737,7 @@ public static class JobHuntMethodNames
     public const string BoardsOpenPosting = "jobhunt.boards.openPosting";
     public const string SearchSave = "jobhunt.search.save";
     public const string SearchPreview = "jobhunt.search.preview";
+    public const string SearchPreviewUrls = "jobhunt.search.previewUrls";
     public const string HuntStart = "jobhunt.hunt.start";
     public const string HuntStop = "jobhunt.hunt.stop";
     public const string JobsSelect = "jobhunt.jobs.select";

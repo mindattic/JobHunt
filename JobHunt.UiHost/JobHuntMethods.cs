@@ -99,6 +99,12 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main) : 
         return Ok;
     }
 
+    public Task<JobhuntSearchPreviewUrlsResult> SearchPreviewUrlsAsync(JobhuntSearchPreviewUrlsParams parameters, CancellationToken cancellationToken)
+    {
+        var preview = session.PreviewUrls(ToCore<Core.Hunting.SearchProfile>(parameters.Search));
+        return Task.FromResult(new JobhuntSearchPreviewUrlsResult(preview.Select(p => new Contract.SearchPreview(p.Term, p.Url)).ToList()));
+    }
+
     public async Task<Done> HuntStartAsync(JobhuntHuntStartParams parameters, CancellationToken cancellationToken)
     {
         await (parameters.Search is { } search

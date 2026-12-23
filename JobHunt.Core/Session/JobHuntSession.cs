@@ -531,7 +531,8 @@ public sealed class JobHuntSession(
         else if (!preview && !quiet) await NotifyAsync("Job requirements saved.");
     }
 
-    private List<SearchPreview> PreviewUrls(SearchProfile search) =>
+    /// <summary>The board search each keyword of <paramref name="search"/> runs; nothing is saved or shown.</summary>
+    public List<SearchPreview> PreviewUrls(SearchProfile search) =>
         search.SearchTerms.Select(t => new SearchPreview(t, Board.BuildSearchUrl(t, search.Filters))).ToList();
 
     // ── best fits ───────────────────────────────────────────────────────────────────────────────
