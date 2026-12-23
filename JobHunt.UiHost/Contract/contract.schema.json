@@ -2774,6 +2774,36 @@
         "additionalProperties": false
       }
     },
+    "jobhunt.settings.save": {
+      "description": "Saves the settings given and keeps the rest.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "selectedLlmProvider": {
+            "type": "string",
+            "description": "The id of the AI provider tried first, e.g. claude."
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "dailyApplyCap": {
+            "type": "integer",
+            "description": "Real applications per day, 1 to 200."
+          },
+          "preflightQuestionScan": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
     "jobhunt.settings.openVault": {
       "description": "Opens JobHunt's tab in MindAttic Vault.",
       "params": {

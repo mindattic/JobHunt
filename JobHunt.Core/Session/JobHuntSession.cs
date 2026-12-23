@@ -585,6 +585,31 @@ public sealed class JobHuntSession(
         shell.OpenPath(full);
     }
 
+    /// <summary>Saves the settings given (null keeps the current value) to MindAttic Vault's file and publishes them.</summary>
+    public async Task SaveSettingsAsync(string? selectedLlmProvider, bool? dryRun, int? dailyApplyCap, bool? preflightQuestionScan)
+    {
+        if (selectedLlmProvider is not null && !LlmProviders.IsKnown(selectedLlmProvider))
+            throw new ArgumentException($"JobHunt has no AI provider \"{selectedLlmProvider}\".", nameof(selectedLlmProvider));
+
+        var s = settings.Load();   // from the file, so a save made in Vault a moment ago isn't undone
+        try
+        {
+            s.SelectedLlmProvider = selectedLlmProvider ?? s.SelectedLlmProvider;
+            s.DryRun = dryRun ?? s.DryRun;
+            s.DailyApplyCap = Math.Clamp(dailyApplyCap ?? s.DailyApplyCap, 1, 200);
+            s.PreflightQuestionScan = preflightQuestionScan ?? s.PreflightQuestionScan;
+            settings.Save(s);
+        }
+        catch
+        {
+            settings.Load();   // Current must not keep a value that wasn't saved, least of all dry run off
+            throw;
+        }
+        log.LogInformation("Settings saved: provider {Provider}, dry run {DryRun}, {Cap} real applications per day, question scan {Scan}",
+            s.SelectedLlmProvider, s.DryRun, s.DailyApplyCap, s.PreflightQuestionScan);
+        await RefreshSettingsAsync();
+    }
+
     public async Task OpenVaultAsync()
     {
         if (!shell.OpenVault(JobHuntSettings.AppId))

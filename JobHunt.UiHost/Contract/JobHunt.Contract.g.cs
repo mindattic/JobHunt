@@ -457,6 +457,12 @@ public sealed record JobhuntDocumentsOpenParams(
 
 public sealed record JobhuntApplyStartParams();
 
+public sealed record JobhuntSettingsSaveParams(
+    [property: JsonPropertyName("selectedLlmProvider"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SelectedLlmProvider = null,
+    [property: JsonPropertyName("dryRun"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? DryRun = null,
+    [property: JsonPropertyName("dailyApplyCap"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? DailyApplyCap = null,
+    [property: JsonPropertyName("preflightQuestionScan"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PreflightQuestionScan = null);
+
 public sealed record JobhuntSettingsOpenVaultParams();
 
 public sealed record JobhuntBackupExportParams();
@@ -771,6 +777,7 @@ public static class JobHuntMethodNames
     public const string JobsSelect = "jobhunt.jobs.select";
     public const string DocumentsOpen = "jobhunt.documents.open";
     public const string ApplyStart = "jobhunt.apply.start";
+    public const string SettingsSave = "jobhunt.settings.save";
     public const string SettingsOpenVault = "jobhunt.settings.openVault";
     public const string BackupExport = "jobhunt.backup.export";
     public const string BackupImport = "jobhunt.backup.import";

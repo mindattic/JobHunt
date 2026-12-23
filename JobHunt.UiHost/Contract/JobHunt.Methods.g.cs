@@ -99,6 +99,10 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.ApplyStart)]
     Task<Done> ApplyStartAsync(JobhuntApplyStartParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Saves the settings given and keeps the rest.</summary>
+    [HostMethod(JobHuntMethodNames.SettingsSave)]
+    Task<Done> SettingsSaveAsync(JobhuntSettingsSaveParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Opens JobHunt's tab in MindAttic Vault.</summary>
     [HostMethod(JobHuntMethodNames.SettingsOpenVault)]
     Task<Done> SettingsOpenVaultAsync(JobhuntSettingsOpenVaultParams parameters, CancellationToken cancellationToken);

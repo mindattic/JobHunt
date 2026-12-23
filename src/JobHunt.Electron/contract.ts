@@ -115,6 +115,16 @@ export default defineContract({
     },
     "jobhunt.apply.start": { params: t.object({}), result: done, description: "Applies to the selected jobs." },
 
+    "jobhunt.settings.save": {
+      params: t.object({
+        selectedLlmProvider: t.optional(t.string().describe("The id of the AI provider tried first, e.g. claude.")),
+        dryRun: t.optional(t.boolean()),
+        dailyApplyCap: t.optional(t.integer().describe("Real applications per day, 1 to 200.")),
+        preflightQuestionScan: t.optional(t.boolean()),
+      }),
+      result: done,
+      description: "Saves the settings given and keeps the rest.",
+    },
     "jobhunt.settings.openVault": { params: t.object({}), result: done, description: "Opens JobHunt's tab in MindAttic Vault." },
     "jobhunt.backup.export": { params: t.object({}), result: done, description: "Writes a backup to a file the person picks." },
     "jobhunt.backup.import": { params: t.object({}), result: done, description: "Restores a backup the person picks." },

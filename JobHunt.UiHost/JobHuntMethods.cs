@@ -145,6 +145,14 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
     }
 
     // settings and backup
+    public async Task<Done> SettingsSaveAsync(JobhuntSettingsSaveParams parameters, CancellationToken cancellationToken)
+    {
+        await session.SaveSettingsAsync(
+            parameters.SelectedLlmProvider, parameters.DryRun,
+            parameters.DailyApplyCap is { } cap ? (int)Math.Clamp(cap, 1, 200) : null, parameters.PreflightQuestionScan);
+        return Ok;
+    }
+
     public async Task<Done> SettingsOpenVaultAsync(JobhuntSettingsOpenVaultParams parameters, CancellationToken cancellationToken)
     {
         await session.OpenVaultAsync();

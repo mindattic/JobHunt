@@ -1,10 +1,12 @@
-import { EmptyState } from "@mindattic/electron-react";
+import { SettingsPage as KitSettingsPage } from "@mindattic/electron-shell";
 
-/** The Settings tab (panel.html #view-settings); filled in by its own story. */
+const NO_PARAMS = {};
+
+/** The Settings tab (panel.html #view-settings): the kit's Settings page, showing the sections main.tsx registers. */
 export function SettingsPage() {
   return (
-    <section id="view-settings" className="jobhunt-view">
-      <EmptyState compact title="Settings" description="Dry run, AI keys, backups and deleted applicants." />
+    <section id="view-settings">
+      <KitSettingsPage params={NO_PARAMS} />
     </section>
   );
 }
