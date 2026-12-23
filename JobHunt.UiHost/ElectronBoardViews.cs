@@ -75,7 +75,7 @@ public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions opt
     {
         var opened = await main.RequestAsync(JobHuntEventNames.BoardOpen, new BoardOpenRequest(
             userId, board.Id, board.HomeUrl, PageDeclutter.Script(board.HiddenClutter)),
-            options.BoardTimeout);
+            options.BoardOpenTimeout);
         if (opened?.DebugPort is not { } port)
         {
             log.LogInformation("Electron opened no DevTools port, so {Board} is shown but not driven", board.DisplayName);

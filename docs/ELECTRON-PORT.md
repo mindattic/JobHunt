@@ -84,7 +84,9 @@ The UiHost drives the board views over Chromium's DevTools port (CDP), so `JobHu
 whole run**: Chromium can only open it at startup, not per board or per hunt.
 
 - **Port:** 9367 (the WPF board panes' port), or a free one when another program has it (`src/main/debugPort.ts`).
-  A `--remote-debugging-port` on the command line wins. A tour opens none: its boards are shown but not driven.
+  A `--remote-debugging-port` on the command line wins, except `0` (Playwright's Electron launcher passes it): main
+  puts a free port in its place, because it can't learn which one Chromium would pick. A tour opens none: its boards are
+  shown but not driven.
 - **Reach:** bound to 127.0.0.1 only. `--remote-allow-origins` is never set, so Chromium refuses a WebSocket from a web
   page (403). It has no password: any program running on this computer can reach the board pages, signed in as the
   applicant, and the app's own page. The WPF app is as open: 9366 (panel) and 9367 (boards), also unauthenticated, on

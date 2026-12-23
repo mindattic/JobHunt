@@ -180,6 +180,9 @@ public sealed class JobHuntSession(
         }
         // Outside the gate: a sign-in can take many seconds and must not hold up switching again.
         if (userId is { } signedInFor) await AutoSignInAsync(signedInFor);
+        // The view's first page loaded before the session held its surface, and a view opened earlier
+        // loads nothing now, so neither has reported the sign-in unless a page has loaded since.
+        if (Snapshot.Board.SignedIn is null && boardSurface is { } shown) await PushBoardStatusAsync(shown);
     }
 
     /// <summary>Shows the board view; false when it was already showing that applicant and board,
@@ -254,14 +257,15 @@ public sealed class JobHuntSession(
         return await BoardSignIn.IsSignedInAsync(surface, CancellationToken.None);
     }
 
-    /// <summary>Tells the Applicant tab whether the view is signed in, every time it lands on a page —
-    /// that's how a Google/Apple sign-in done by hand shows up as "Signed in".</summary>
+    /// <summary>Tells the Applicant tab whether the view is signed in, when it is shown and every time it
+    /// lands on a page — that's how a Google/Apple sign-in done by hand shows up as "Signed in".</summary>
     private async Task PushBoardStatusAsync(IBrowserSurface surface)
     {
         if (!ReferenceEquals(surface, boardSurface) || Hunting) return;   // a replaced view, or the hunt owns it
         bool signedIn;
         try { signedIn = await IsBoardSignedInAsync(surface); }
         catch (Exception ex) { log.LogDebug(ex, "Couldn't read the pane's sign-in state"); return; }
+        if (!ReferenceEquals(surface, boardSurface)) return;   // replaced while it was being read
         Snapshot = Snapshot with { Board = new BoardStatusSnapshot(ActiveBoardId, signedIn) };
         await RaiseAsync(SessionSlice.Boards);
     }

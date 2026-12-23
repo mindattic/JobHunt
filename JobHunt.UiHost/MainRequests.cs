@@ -8,6 +8,10 @@ namespace JobHunt.UiHost;
 public sealed class MainRequestOptions
 {
     public TimeSpan BoardTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>For <c>board.open</c>, which waits for the window to load and place the view: slow on a busy PC.
+    /// Longer than main's own limit (<c>PLACE_TIMEOUT_MS</c> in boards.ts), so main's reason is the one reported.</summary>
+    public TimeSpan BoardOpenTimeout { get; set; } = TimeSpan.FromMinutes(3);
 }
 
 /// <summary>

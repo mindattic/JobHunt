@@ -13,8 +13,11 @@ type BoardHasCookieRequest = EventOf<Contract, "board.hasCookie">["params"];
 type Reply = NonNullable<ParamsOf<Contract, "jobhunt.main.reply">["result"]>;
 type BoardRequest = "board.open" | "board.close" | "board.show" | "board.url" | "board.hasCookie";
 
-/** The UiHost gives a board request 30 s (MainRequestOptions.BoardTimeout); main answers before that. */
-const VIEW_TIMEOUT_MS = 10_000;
+/** The UiHost gives a board request 30 s, and board.open 3 minutes (MainRequestOptions); main answers before that. */
+const CLOSE_TIMEOUT_MS = 10_000;
+/** The renderer places a view once it has loaded and drawn, which can take far longer than usual on a busy PC. */
+const PLACE_TIMEOUT_MS = 2 * 60 * 1000;
+const SLOW_PLACE_MS = 10_000;
 const HOME_TIMEOUT_MS = 15_000;
 /** Showing the boards can sign the applicant in, which waits for the board's pages. */
 const READY_TIMEOUT_MS = 5 * 60 * 1000;
@@ -191,7 +194,7 @@ class BoardViews {
           contents.close();
         }),
     );
-    await Promise.race([Promise.all(ended), delay(VIEW_TIMEOUT_MS)]);
+    await Promise.race([Promise.all(ended), delay(CLOSE_TIMEOUT_MS)]);
   }
 
   show(url: string): void {
@@ -208,12 +211,19 @@ class BoardViews {
 
   /** The view once the renderer has placed it. */
   async #placed(instance: string): Promise<WebContents> {
-    const deadline = Date.now() + VIEW_TIMEOUT_MS;
+    const started = Date.now();
+    let slow = false;
     for (;;) {
       const contents = this.kit.browsers.get(BOARD_BROWSER, instance);
       if (contents && !contents.isDestroyed()) return contents;
       if (this.#shown !== instance) throw new Error("Another board view was asked for first.");
-      if (Date.now() > deadline) throw new Error("The window didn't make room for the board view.");
+      if (!this.kit.mainWindow) throw new Error("The window closed before it made room for the board view.");
+      const waited = Date.now() - started;
+      if (waited > PLACE_TIMEOUT_MS) throw new Error("The window didn't make room for the board view.");
+      if (waited > SLOW_PLACE_MS && !slow) {
+        slow = true;
+        this.log("info", "Still waiting for the window to make room for the board view.");
+      }
       await delay(50);
     }
   }
