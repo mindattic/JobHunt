@@ -43,6 +43,10 @@ public sealed class JobHuntSession(
     private IBrowserSurface? boardSurface;
     private int? boardUserId;
     private readonly SemaphoreSlim boardGate = new(1, 1);
+
+    /// <summary>Held from reading or writing the stored selection until the snapshot shows it, so a
+    /// refresh that read the old ticks never replaces newer ones.</summary>
+    private readonly SemaphoreSlim jobsGate = new(1, 1);
     private CancellationTokenSource? huntCts;
 
     public JobHuntSnapshot Snapshot { get; private set; } = JobHuntSnapshot.Empty with { Board = new BoardStatusSnapshot(LinkedInJobBoard.BoardId, null) };
@@ -537,16 +541,28 @@ public sealed class JobHuntSession(
 
     // ── best fits ───────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Marks <paramref name="jobIds"/> as the jobs to apply to. A selection made while
-    /// another applicant (<paramref name="madeFor"/>) was showing is ignored.</summary>
+    /// <summary>Marks <paramref name="jobIds"/> as the jobs to apply to, and publishes the best fits
+    /// with those ticks. A selection made while another applicant (<paramref name="madeFor"/>) was
+    /// showing is ignored.</summary>
     public async Task SelectAsync(int? madeFor, IReadOnlyList<int> jobIds)
     {
-        if (ActiveUserId is not { } userId) return;
-        if (madeFor is { } other && other != userId) return;
-        var selected = await jobs.SetSelectedAsync(userId, jobIds);
-        log.LogInformation("User {User} has {Count} job(s) selected to apply to", userId, selected);
-        Snapshot = Snapshot with { Status = Snapshot.Status with { SelectedCount = selected } };
+        await jobsGate.WaitAsync();
+        try
+        {
+            if (ActiveUserId is not { } userId) return;
+            if (madeFor is { } other && other != userId) return;
+            var selected = await jobs.SetSelectedAsync(userId, jobIds);
+            log.LogInformation("User {User} has {Count} job(s) selected to apply to", userId, selected);
+            var ticked = jobIds.ToHashSet();
+            Snapshot = Snapshot with
+            {
+                Jobs = new JobsSnapshot(Snapshot.Jobs.Jobs.Select(j => j with { SelectedForApply = ticked.Contains(j.Id) }).ToList()),
+                Status = Snapshot.Status with { SelectedCount = selected },
+            };
+        }
+        finally { jobsGate.Release(); }
         await RaiseAsync(SessionSlice.Status);
+        await RaiseAsync(SessionSlice.Jobs);
     }
 
     /// <summary>The Apply button. The Easy Apply engine isn't built yet: nothing is opened or sent.</summary>
@@ -624,15 +640,20 @@ public sealed class JobHuntSession(
     /// <summary>The best fits, then the status line and selected count they imply.</summary>
     public async Task RefreshJobsAsync()
     {
-        var recommended = ActiveUserId is { } id ? await jobs.RecommendationsAsync(id) : [];
-        var status = ActiveUserId is null ? "Add an applicant to get started."
-            : recommended.Count == 0 ? $"No best fits yet. Set your job requirements, and sign in to {Board.DisplayName} on the right."
-            : $"{recommended.Count} best fits";
-        Snapshot = Snapshot with
+        await jobsGate.WaitAsync();
+        try
         {
-            Jobs = new JobsSnapshot(recommended.Select(JobCard.From).ToList()),
-            Status = StatusWith(Snapshot.Status with { Text = status, SelectedCount = recommended.Count(j => j.SelectedForApply) }),
-        };
+            var recommended = ActiveUserId is { } id ? await jobs.RecommendationsAsync(id) : [];
+            var status = ActiveUserId is null ? "Add an applicant to get started."
+                : recommended.Count == 0 ? $"No best fits yet. Set your job requirements, and sign in to {Board.DisplayName} on the right."
+                : $"{recommended.Count} best fits";
+            Snapshot = Snapshot with
+            {
+                Jobs = new JobsSnapshot(recommended.Select(JobCard.From).ToList()),
+                Status = StatusWith(Snapshot.Status with { Text = status, SelectedCount = recommended.Count(j => j.SelectedForApply) }),
+            };
+        }
+        finally { jobsGate.Release(); }
         await RaiseAsync(SessionSlice.Status);
         await RaiseAsync(SessionSlice.Jobs);
     }

@@ -16,16 +16,30 @@ interface Selection {
   readonly selected: ReadonlySet<string>;
   /** What the host last took; a failed call goes back to it. */
   readonly saved: ReadonlySet<string>;
+  /** Calls the host hasn't answered yet. */
+  readonly pending: number;
 }
 
+const tickedIn = (snapshot: Jobs | undefined): ReadonlySet<string> =>
+  new Set(snapshot?.jobs.filter((job) => job.selectedForApply).map(jobKey));
+
 function startFrom(snapshot: Jobs | undefined, userId: number | undefined): Selection {
-  const selected = new Set(snapshot?.jobs.filter((job) => job.selectedForApply).map(jobKey));
-  return { snapshot, userId, selected, saved: selected };
+  const selected = tickedIn(snapshot);
+  return { snapshot, userId, selected, saved: selected, pending: 0 };
+}
+
+/**
+ * A new list from the host. It publishes one for every selection it takes, so while a later tick is still on its way
+ * the list is older than the ticks shown, and they stay.
+ */
+function take(now: Selection, snapshot: Jobs | undefined, userId: number | undefined): Selection {
+  if (now.pending === 0 || now.userId !== userId) return startFrom(snapshot, userId);
+  return { ...now, snapshot, saved: tickedIn(snapshot) };
 }
 
 /**
  * The best fits and which of them Apply (n) covers. The ticks change at once and are sent to the host in order; each
- * new list from the host starts them over from its own selection.
+ * new list from the host starts them over from its own selection, unless a tick is still being sent.
  */
 export function useApplySelection() {
   const snapshot = host.useHostState("jobhunt.jobs");
@@ -35,7 +49,7 @@ export function useApplySelection() {
   useErrorToast(error, "The selection wasn't saved.");
 
   const [state, setState] = useState(() => startFrom(snapshot, userId));
-  if (state.snapshot !== snapshot) setState(startFrom(snapshot, userId));
+  if (state.snapshot !== snapshot) setState(take(state, snapshot, userId));
 
   const queue = useRef(Promise.resolve());
   const latest = useRef(0);
@@ -44,14 +58,16 @@ export function useApplySelection() {
     const mine = ++latest.current;
     const jobIds = (snapshot?.jobs ?? []).filter((job) => selected.has(jobKey(job))).map((job) => job.id);
     const params = state.userId === undefined ? { jobIds } : { userId: state.userId, jobIds };
-    setState((now) => ({ ...now, selected }));
+    setState((now) => ({ ...now, selected, pending: now.pending + 1 }));
     queue.current = queue.current.then(async () => {
       const taken = (await select(params)) !== undefined;
       const newest = mine === latest.current;
       setState((now) => {
-        if (now.snapshot !== snapshot) return now;
-        if (taken) return { ...now, saved: selected };
-        return newest ? { ...now, selected: now.saved } : now;
+        // Another applicant's list started over since, and counts none of these calls.
+        if (now.userId !== state.userId || now.pending === 0) return now;
+        const pending = now.pending - 1;
+        if (taken) return { ...now, pending, saved: selected };
+        return { ...now, pending, selected: newest ? now.saved : now.selected };
       });
     });
   };

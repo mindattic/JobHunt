@@ -2,5 +2,6 @@
   <Project Path="JobHunt.App/JobHunt.App.csproj" />
   <Project Path="JobHunt.Core/JobHunt.Core.csproj" />
   <Project Path="JobHunt.Tests/JobHunt.Tests.csproj" />
+  <Project Path="JobHunt.UiHost.Tests/JobHunt.UiHost.Tests.csproj" />
   <Project Path="JobHunt.UiHost/JobHunt.UiHost.csproj" />
 </Solution>

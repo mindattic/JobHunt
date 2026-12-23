@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Splitter, Tabs, usePersistedState, type TabsItem } from "@mindattic/electron-react";
 import { BoardArea } from "../board/BoardArea";
 import { FilePicker } from "../FilePicker";
@@ -6,6 +6,7 @@ import { ApplicantPage } from "./applicant/ApplicantPage";
 import { ApplicationsPage } from "./applications/ApplicationsPage";
 import { CommandBar } from "./CommandBar";
 import { BestFitsPage } from "./jobs/BestFitsPage";
+import { useShowBestFits } from "./jobs/useShowBestFits";
 import { RequirementsPage } from "./requirements/RequirementsPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import "./jobhunt.css";
@@ -26,6 +27,11 @@ const TABS: readonly TabsItem[] = [
 /** The JobHunt window (MainWindow.xaml): tabbed panel, splitter, board area and command bar. */
 export function MainPage() {
   const [tab, setTab] = usePersistedState("jobhunt.panelTab", "applicant");
+  useShowBestFits(
+    useCallback(() => {
+      setTab("jobs");
+    }, [setTab]),
+  );
   const [panelWidth, setPanelWidth] = usePersistedState("jobhunt.panelWidth", PANEL_DEFAULT);
   const splitRef = useRef<HTMLDivElement>(null);
   const [splitWidth, setSplitWidth] = useState(0);
