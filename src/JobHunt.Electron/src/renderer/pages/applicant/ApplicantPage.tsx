@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Infer } from "@mindattic/electron-bridge/contract";
-import { Button, Card, Select, confirm, toast, type ListOption } from "@mindattic/electron-react";
+import { Button, Card, Select, confirm, type ListOption } from "@mindattic/electron-react";
 import { userProfile, type boardInfo } from "../../../../contract.core.g";
 import { host, WAIT_FOR_PERSON } from "../../host";
+import { showNotice } from "../../notice";
 import { requirementsEdits } from "../requirements/requirementsEdits";
 import { BoardSignIns, withBoardAccounts } from "./BoardSignIns";
 import { ProfileForm, withDefaults } from "./ProfileForm";
 import { DECLINE, SECTIONS, type FormObject } from "./profileSections";
 import { ProfileTransfer } from "./ProfileTransfer";
+import { useErrorToast } from "./useErrorToast";
 
 type UserProfile = Infer<typeof userProfile>;
 type BoardInfo = Infer<typeof boardInfo>;
@@ -99,6 +101,9 @@ export function ApplicantPage() {
   const switchUser = host.useHostCall("jobhunt.users.switch");
   const deleteUser = host.useHostCall("jobhunt.users.delete", WAIT_FOR_PERSON);
   const saveProfile = host.useHostCall("jobhunt.profile.save");
+  useErrorToast(switchUser.error, "The applicant wasn't switched.");
+  useErrorToast(deleteUser.error, "The applicant wasn't deleted.");
+  useErrorToast(saveProfile.error, "The applicant wasn't saved.");
 
   const saved = snapshot?.profile ?? null;
   const boards = snapshot?.boards ?? NO_BOARDS;
@@ -197,7 +202,7 @@ export function ApplicantPage() {
       setOpen((current) => ({ ...current, contact: true }));
       setErrors({ "contact.firstName": "Give the applicant at least a first name, last name or email." });
       focusFirstField();
-      toast({ kind: "error", message: "Give the applicant at least a first name, last name or email." });
+      showNotice("Give the applicant at least a first name, last name or email.", true);
       return;
     }
     setErrors({});

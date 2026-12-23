@@ -8,7 +8,7 @@ import {
   ProgressBar,
   type ListRowState,
 } from "@mindattic/electron-react";
-import { host } from "../../host";
+import { host, WAIT_FOR_PERSON } from "../../host";
 import { useErrorToast } from "../applicant/useErrorToast";
 import { jobKey, useApplySelection, type JobCard } from "./useApplySelection";
 
@@ -162,7 +162,7 @@ export function BestFitsPage() {
   const huntMessage = host.useHostState("jobhunt.hunt")?.message;
   const hunting = host.useHostState("jobhunt.status")?.hunting ?? false;
   const { call: openPosting, error: postingError } = host.useHostCall("jobhunt.boards.openPosting");
-  const { call: openDocument, error: documentError } = host.useHostCall("jobhunt.documents.open");
+  const { call: openDocument, error: documentError } = host.useHostCall("jobhunt.documents.open", WAIT_FOR_PERSON);
   useErrorToast(postingError, "The posting didn't open.");
   useErrorToast(documentError, "The document didn't open.");
 

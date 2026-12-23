@@ -55,9 +55,11 @@ body,
   min-height: 0;
 }
 
-/* The board view is drawn over the page, so toasts stay on the panel's side. */
+/* The board view is drawn over the page, so toasts stay on the panel's side; an error stays up, so they sit above
+   the command bar and a tab's save bar. */
 .ma-toast-host--bottom-end {
   right: auto;
+  bottom: 120px;
   left: var(--ma-space-8);
 }
 

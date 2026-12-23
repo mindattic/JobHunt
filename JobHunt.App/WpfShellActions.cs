@@ -8,9 +8,15 @@ namespace JobHunt.App;
 /// <summary>The desktop actions JobHunt's session asks for, as WPF dialogs and the Windows shell.</summary>
 internal sealed class WpfShellActions(Window owner) : IShellActions
 {
-    public void OpenPath(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    public Task OpenPathAsync(string path) => Start(path);
 
-    public void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    public Task OpenUrlAsync(string url) => Start(url);
+
+    private static Task Start(string target)
+    {
+        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+        return Task.CompletedTask;
+    }
 
     public Task<string?> PickOpenFileAsync(string title, IReadOnlyList<FileType> types)
     {

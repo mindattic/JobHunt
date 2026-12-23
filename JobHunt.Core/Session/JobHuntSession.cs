@@ -580,13 +580,13 @@ public sealed class JobHuntSession(
 
     /// <summary>Opens a tailored document in Word (or whatever handles .docx) — only files inside
     /// JobHunt's own documents folder.</summary>
-    public void OpenDocument(string path)
+    public async Task OpenDocumentAsync(string path)
     {
         var full = Path.GetFullPath(path);
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths.DocumentsRoot)) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
             return;
-        shell.OpenPath(full);
+        await shell.OpenPathAsync(full);
     }
 
     /// <summary>Saves the settings given (null keeps the current value) to MindAttic Vault's file and publishes them.</summary>

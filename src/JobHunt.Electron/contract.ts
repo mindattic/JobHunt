@@ -37,7 +37,8 @@ const fileFilter = t.object({ name: t.string(), extensions: t.array(t.string()) 
 /**
  * The one contract both sides are typed by: the renderer's host hooks and JobHunt.UiHost's methods. Each method
  * replaces a panel message or native button of the WPF app (docs/ELECTRON-PORT.md); a failed action is the call's
- * error, and the session has already said why through jobhunt.toast where it could. Profiles and requirements are
+ * error, with the reason when the person can do something about it. What the session has to tell the person comes as
+ * jobhunt.toast. Profiles and requirements are
  * JobHunt.Core's own shapes, generated into contract.core.g.ts by tools/contract-schemas.cs.
  */
 export default defineContract({

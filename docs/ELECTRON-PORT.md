@@ -101,7 +101,7 @@ whole run**: Chromium can only open it at startup, not per board or per hunt.
 
 The panel posts `{ action, ... }` with `window.chrome.webview.postMessage` (`panel.js:15`); `MainWindow.OnPanelMessage`
 (`MainWindow.xaml.cs:339-490`) dispatches them. Any handler that throws becomes a toast; that becomes the call's
-JSON-RPC error.
+JSON-RPC error, which carries the reason when the person can do something about it (`JobHuntMethods.DoAsync`).
 
 | `action` | Sent from | Payload | Contract |
 |---|---|---|---|
@@ -137,5 +137,5 @@ JSON-RPC error.
 | `applications` | `PushApplicationLogAsync` (`:709-722`) | state path `jobhunt.applications` |
 | `settings` | `PushSettingsAsync` (`:726-740`) | state path `jobhunt.settings` (`settings`, `providers`), patched when the Vault file changes; drives the dry-run badge |
 | `hunt` | `:853`, `:889`, `:894`, `:905` | state path `jobhunt.hunt` (`running`, `message`, counts) |
-| `toast` | `ToastAsync` (`:515`) | event `jobhunt.toast` |
+| `toast` | `ToastAsync` (`:515`) | event `jobhunt.toast` (shown by `HostNotices`; one message at a time, as in the panel) |
 | native `StatusText`, Apply count | `MainWindow.xaml.cs:702`, `:893`, `:904`, `:920-926` | state path `jobhunt.status` (`text`, `selectedCount`) |

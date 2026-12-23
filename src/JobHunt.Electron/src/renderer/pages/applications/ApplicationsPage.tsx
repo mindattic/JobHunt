@@ -3,7 +3,7 @@ import type { Infer } from "@mindattic/electron-bridge/contract";
 import { Badge, Button, Checkbox, EmptyState } from "@mindattic/electron-react";
 import { DataGrid, type DataGridColumn } from "@mindattic/electron-react/rich";
 import type { applicationEntry, applicationOutcome } from "../../../../contract.core.g";
-import { host } from "../../host";
+import { host, WAIT_FOR_PERSON } from "../../host";
 import { useErrorToast } from "../applicant/useErrorToast";
 
 type Application = Infer<typeof applicationEntry>;
@@ -48,7 +48,7 @@ export function ApplicationsPage() {
   const snapshot = host.useHostState("jobhunt.applications");
   const hunting = host.useHostState("jobhunt.status")?.hunting ?? false;
   const { call: openPosting, error: postingError } = host.useHostCall("jobhunt.boards.openPosting");
-  const { call: openDocument, error: documentError } = host.useHostCall("jobhunt.documents.open");
+  const { call: openDocument, error: documentError } = host.useHostCall("jobhunt.documents.open", WAIT_FOR_PERSON);
   useErrorToast(postingError, "The posting didn't open.");
   useErrorToast(documentError, "The document didn't open.");
 

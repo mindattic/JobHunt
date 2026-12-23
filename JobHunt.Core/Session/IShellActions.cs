@@ -8,10 +8,10 @@ public sealed record FileType(string Name, params string[] Extensions);
 public interface IShellActions
 {
     /// <summary>Opens a file in whatever handles it (a .docx in Word).</summary>
-    void OpenPath(string path);
+    Task OpenPathAsync(string path);
 
     /// <summary>Opens a link in the default browser.</summary>
-    void OpenUrl(string url);
+    Task OpenUrlAsync(string url);
 
     /// <summary>The file the person picked to open; null when they cancelled.</summary>
     Task<string?> PickOpenFileAsync(string title, IReadOnlyList<FileType> types);

@@ -179,7 +179,7 @@ public partial class MainWindow : Window
                         msg["jobIds"]!.AsArray().Select(n => n!.GetValue<int>()).ToList());
                     break;
                 case "openDocument":
-                    session.OpenDocument(msg!["path"]!.GetValue<string>());
+                    await session.OpenDocumentAsync(msg!["path"]!.GetValue<string>());
                     break;
                 case "openPosting":
                     await session.OpenPostingAsync(msg!["url"]!.GetValue<string>());

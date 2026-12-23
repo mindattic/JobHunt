@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import type { Infer } from "@mindattic/electron-bridge/contract";
 import { Button, Card, EmptyState } from "@mindattic/electron-react";
 import { searchProfile } from "../../../../contract.core.g";
-import { host } from "../../host";
+import { host, WAIT_FOR_PERSON } from "../../host";
 import { ProfileForm } from "../applicant/ProfileForm";
 import type { FormObject } from "../applicant/profileSections";
+import { useErrorToast } from "../applicant/useErrorToast";
 import { requirementsEdits } from "./requirementsEdits";
 import { REQUIREMENTS } from "./requirementsFields";
 
@@ -22,9 +23,14 @@ export function RequirementsPage() {
   const save = host.useHostCall("jobhunt.search.save");
   const show = host.useHostCall("jobhunt.search.preview");
   const { call: loadPreview, reset: resetPreview, data: live, error: previewError } = host.useHostCall("jobhunt.search.previewUrls");
-  const startHunt = host.useHostCall("jobhunt.hunt.start");
+  const startHunt = host.useHostCall("jobhunt.hunt.start", WAIT_FOR_PERSON);
   const stopHunt = host.useHostCall("jobhunt.hunt.stop");
   const openPosting = host.useHostCall("jobhunt.boards.openPosting");
+  useErrorToast(save.error, "The job requirements weren't saved.");
+  useErrorToast(show.error, "The search didn't open.");
+  useErrorToast(startHunt.error, "The hunt didn't start.");
+  useErrorToast(stopHunt.error, "The hunt didn't stop.");
+  useErrorToast(openPosting.error, "The search didn't open.");
 
   const saved = snapshot?.search ?? null;
   const [edited, setEdited] = useState<SearchProfile | null>(null);

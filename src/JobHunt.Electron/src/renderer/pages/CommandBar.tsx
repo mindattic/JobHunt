@@ -1,12 +1,16 @@
 import { Badge, Button } from "@mindattic/electron-react";
 import { host, WAIT_FOR_PERSON } from "../host";
+import { useErrorToast } from "./applicant/useErrorToast";
 
 /** The command bar under both panes (MainWindow.xaml): Hunt now, the status line, the dry-run badge and Apply. */
 export function CommandBar() {
   const status = host.useHostState("jobhunt.status");
-  const startHunt = host.useHostCall("jobhunt.hunt.start");
+  const startHunt = host.useHostCall("jobhunt.hunt.start", WAIT_FOR_PERSON);
   const stopHunt = host.useHostCall("jobhunt.hunt.stop");
   const apply = host.useHostCall("jobhunt.apply.start", WAIT_FOR_PERSON);
+  useErrorToast(startHunt.error, "The hunt didn't start.");
+  useErrorToast(stopHunt.error, "The hunt didn't stop.");
+  useErrorToast(apply.error, "Apply didn't start.");
   const hunting = status?.hunting ?? false;
   const selected = status?.selectedCount ?? 0;
 
@@ -18,7 +22,8 @@ export function CommandBar() {
         aria-label={hunting ? "Stop hunt" : "Hunt now"}
         title="Search LinkedIn with this applicant's job requirements (Alt+H)."
         disabled={!status?.canHunt}
-        busy={startHunt.loading || stopHunt.loading}
+        // The start answers only when the hunt ends, and meanwhile this button stops it.
+        busy={(startHunt.loading && !hunting) || stopHunt.loading}
         onClick={() => void (hunting ? stopHunt.call({}) : startHunt.call({}))}
       >
         {hunting ? "Stop hunt" : "Hunt now"}
