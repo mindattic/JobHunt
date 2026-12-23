@@ -1,13 +1,18 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Infer } from "@mindattic/electron-bridge/contract";
 import { Button, Card, Select, confirm, toast, type ListOption } from "@mindattic/electron-react";
-import { userProfile } from "../../../../contract.core.g";
+import { userProfile, type boardInfo } from "../../../../contract.core.g";
 import { host } from "../../host";
 import { requirementsEdits } from "../requirements/requirementsEdits";
+import { BoardSignIns, withBoardAccounts } from "./BoardSignIns";
 import { ProfileForm, withDefaults } from "./ProfileForm";
 import { DECLINE, SECTIONS, type FormObject } from "./profileSections";
+import { ProfileTransfer } from "./ProfileTransfer";
 
 type UserProfile = Infer<typeof userProfile>;
+type BoardInfo = Infer<typeof boardInfo>;
+
+const NO_BOARDS: readonly BoardInfo[] = [];
 
 /** A new applicant (applicant.js blankProfile): the schema's empty values plus the usual answers. */
 function blankProfile(): UserProfile {
@@ -37,8 +42,8 @@ function blankProfile(): UserProfile {
   }) as UserProfile;
 }
 
-const editable = (profile: UserProfile | null | undefined): UserProfile =>
-  profile ? (withDefaults(userProfile, profile as FormObject) as UserProfile) : blankProfile();
+const editable = (profile: UserProfile | null | undefined, boards: readonly BoardInfo[]): UserProfile =>
+  profile ? withBoardAccounts(withDefaults(userProfile, profile as FormObject) as UserProfile, boards) : blankProfile();
 
 function displayName(profile: UserProfile): string {
   const { firstName, lastName, email } = profile.contact;
@@ -53,6 +58,39 @@ const focusFirstField = () => {
   });
 };
 
+interface SectionCardProps {
+  readonly id: string;
+  readonly title: string;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+  readonly children: ReactNode;
+}
+
+/** One section of the page; its content is there only while it is shown. */
+function SectionCard({ id, title, expanded, onToggle, children }: SectionCardProps) {
+  const bodyId = `sec-${id}-body`;
+  return (
+    <Card
+      id={`sec-${id}`}
+      title={title}
+      actions={
+        <Button
+          size="sm"
+          variant="tool"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          aria-label={`${expanded ? "Hide" : "Show"} ${title}`}
+          onClick={onToggle}
+        >
+          {expanded ? "Hide" : "Show"}
+        </Button>
+      }
+    >
+      {expanded && <div id={bodyId}>{children}</div>}
+    </Card>
+  );
+}
+
 /** The Applicant tab (panel.html #view-applicant): the applicant picker and every field an application asks for. */
 export function ApplicantPage() {
   const users = host.useHostState("jobhunt.users");
@@ -61,11 +99,10 @@ export function ApplicantPage() {
   const switchUser = host.useHostCall("jobhunt.users.switch");
   const deleteUser = host.useHostCall("jobhunt.users.delete");
   const saveProfile = host.useHostCall("jobhunt.profile.save");
-  const importProfile = host.useHostCall("jobhunt.profile.import");
-  const exportProfile = host.useHostCall("jobhunt.profile.export");
 
   const saved = snapshot?.profile ?? null;
-  const [working, setWorking] = useState<UserProfile>(() => editable(saved));
+  const boards = snapshot?.boards ?? NO_BOARDS;
+  const [working, setWorking] = useState<UserProfile>(() => editable(saved, boards));
   const [dirty, setDirty] = useState(false);
   const [draft, setDraft] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -73,11 +110,11 @@ export function ApplicantPage() {
 
   const savedId = saved?.id ?? 0;
   useEffect(() => {
-    setWorking(editable(saved));
+    setWorking(editable(saved, boards));
     setDirty(false);
     setDraft(false);
     setErrors({});
-  }, [saved]);
+  }, [saved, boards]);
   useEffect(() => {
     setOpen(DEFAULT_OPEN);
   }, [savedId]);
@@ -110,6 +147,19 @@ export function ApplicantPage() {
     setErrors({});
   };
 
+  const edit = (next: UserProfile) => {
+    setWorking(next);
+    setDirty(true);
+  };
+
+  const sectionProps = (id: string) => ({
+    id,
+    expanded: open[id] ?? false,
+    onToggle: () => {
+      setOpen((current) => ({ ...current, [id]: !(current[id] ?? false) }));
+    },
+  });
+
   const pickerOptions: ListOption[] = list.map((user) => ({ value: String(user.id), label: user.displayName }));
   if (!list.length) pickerOptions.push({ value: "", label: "No applicants yet", disabled: true });
   if (draft) pickerOptions.push({ value: "new", label: "New applicant…" });
@@ -121,7 +171,7 @@ export function ApplicantPage() {
       // Back from an unsaved "New applicant…" draft to the applicant who is still active.
       if (draft && (await confirmDiscard())) {
         setDraft(false);
-        reset(editable(saved));
+        reset(editable(saved, boards));
       }
       return;
     }
@@ -161,7 +211,7 @@ export function ApplicantPage() {
   };
 
   const onDiscard = async () => {
-    if (await confirmDiscard()) reset(draft ? blankProfile() : editable(saved));
+    if (await confirmDiscard()) reset(draft ? blankProfile() : editable(saved, boards));
   };
 
   return (
@@ -197,55 +247,37 @@ export function ApplicantPage() {
         <h2 id="applicant-title" className="jobhunt-toolbar__grow">
           {isNew ? "New applicant" : displayName(working) || "Applicant"}
         </h2>
-        <Button id="import-profile" disabled={hunting} busy={importProfile.loading} onClick={() => void importProfile.call({})}>
-          Import applicant…
-        </Button>
-        <Button id="export-profile" disabled={activeId === null} busy={exportProfile.loading} onClick={() => void exportProfile.call({})}>
-          Export this applicant…
-        </Button>
+        <ProfileTransfer canExport={activeId !== null} hunting={hunting} confirmDiscard={confirmSwitch} />
       </div>
 
       <div id="applicant-sections" className="jobhunt-sections">
-        {SECTIONS.map((section) => {
-          const expanded = open[section.id] ?? false;
-          const bodyId = `sec-${section.id}-body`;
-          return (
-            <Card
-              key={section.id}
-              id={`sec-${section.id}`}
-              title={section.title}
-              actions={
-                <Button
-                  size="sm"
-                  variant="tool"
-                  aria-expanded={expanded}
-                  aria-controls={bodyId}
-                  aria-label={`${expanded ? "Hide" : "Show"} ${section.title}`}
-                  onClick={() => {
-                    setOpen((current) => ({ ...current, [section.id]: !expanded }));
-                  }}
-                >
-                  {expanded ? "Hide" : "Show"}
-                </Button>
-              }
-            >
-              {expanded && (
-                <div id={bodyId}>
-                  <ProfileForm
-                    nodes={section.nodes}
-                    schema={userProfile}
-                    value={working as FormObject}
-                    errors={errors}
-                    onChange={(next) => {
-                      setWorking(next as UserProfile);
-                      setDirty(true);
-                    }}
-                  />
-                </div>
-              )}
-            </Card>
-          );
-        })}
+        {SECTIONS.map((section) => (
+          <Fragment key={section.id}>
+            <SectionCard {...sectionProps(section.id)} title={section.title}>
+              <ProfileForm
+                nodes={section.nodes}
+                schema={userProfile}
+                value={working as FormObject}
+                errors={errors}
+                onChange={(next) => {
+                  edit(next as UserProfile);
+                }}
+              />
+            </SectionCard>
+            {section.id === "address" && (
+              <SectionCard {...sectionProps("linkedin")} title="Job board sign-in">
+                <BoardSignIns
+                  boards={boards}
+                  profile={working}
+                  saved={saved}
+                  passwordSaved={snapshot?.passwordSaved ?? {}}
+                  hunting={hunting}
+                  onChange={edit}
+                />
+              </SectionCard>
+            )}
+          </Fragment>
+        ))}
       </div>
 
       <div className="jobhunt-toolbar jobhunt-save-bar">

@@ -67,7 +67,7 @@ const EDUCATION = choices(["", "High school", "Associate", "Bachelor's", "Master
 
 export const DECLINE = "I don't wish to answer";
 
-/** The Applicant tab's sections, in order (applicant.js SECTIONS); board sign-in has its own section (JH-T119). */
+/** The Applicant tab's sections, in order (applicant.js SECTIONS); board sign-in is BoardSignIns, after Address. */
 export const SECTIONS: readonly FormSection[] = [
   {
     id: "contact",
