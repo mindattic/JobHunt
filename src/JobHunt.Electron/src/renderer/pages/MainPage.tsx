@@ -4,7 +4,7 @@ import { FilePicker } from "../FilePicker";
 import { ApplicantPage } from "./applicant/ApplicantPage";
 import { ApplicationsPage } from "./applications/ApplicationsPage";
 import { CommandBar } from "./CommandBar";
-import { JobsPage } from "./jobs/JobsPage";
+import { BestFitsPage } from "./jobs/BestFitsPage";
 import { RequirementsPage } from "./requirements/RequirementsPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import "./jobhunt.css";
@@ -17,7 +17,7 @@ const PANEL_MAX = 1100;
 const TABS: readonly TabsItem[] = [
   { key: "applicant", id: "tab-applicant", label: "Applicant", content: <ApplicantPage /> },
   { key: "requirements", id: "tab-requirements", label: "Job Requirements", content: <RequirementsPage /> },
-  { key: "jobs", id: "tab-jobs", label: "Best Fits", content: <JobsPage /> },
+  { key: "jobs", id: "tab-jobs", label: "Best Fits", content: <BestFitsPage /> },
   { key: "applications", id: "tab-applications", label: "Applications", content: <ApplicationsPage /> },
   { key: "settings", id: "tab-settings", label: "Settings", content: <SettingsPage /> },
 ];
