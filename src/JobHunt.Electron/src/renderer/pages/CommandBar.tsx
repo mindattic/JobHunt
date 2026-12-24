@@ -1,6 +1,24 @@
-import { Badge, Button } from "@mindattic/electron-react";
+import { useRef } from "react";
+import { Badge, Button, useShortcut } from "@mindattic/electron-react";
+import { dialogOpen } from "../dialogOpen";
 import { host, WAIT_FOR_PERSON } from "../host";
 import { useErrorToast } from "./applicant/useErrorToast";
+
+/**
+ * An Alt key of the command bar (WPF's access keys). It clicks its button, so it does nothing whenever the button
+ * doesn't: disabled or busy. Not under a dialog either, and a held key clicks once. A board page's keys never get here.
+ */
+function useButtonKey(keys: string) {
+  const button = useRef<HTMLButtonElement>(null);
+  useShortcut(
+    keys,
+    (event) => {
+      if (!event.repeat && !dialogOpen()) button.current?.click();
+    },
+    { allowInInputs: true },
+  );
+  return button;
+}
 
 /** The command bar under both panes (MainWindow.xaml): Hunt now, the status line, the dry-run badge and Apply. */
 export function CommandBar() {
@@ -13,12 +31,15 @@ export function CommandBar() {
   useErrorToast(apply.error, "Apply didn't start.");
   const hunting = status?.hunting ?? false;
   const selected = status?.selectedCount ?? 0;
+  const huntButton = useButtonKey("Alt+H");
+  const applyButton = useButtonKey("Alt+A");
 
   return (
     <footer className="jobhunt-command-bar">
       <Button
         id="hunt-button"
-        accessKey="h"
+        ref={huntButton}
+        aria-keyshortcuts="Alt+H"
         aria-label={hunting ? "Stop hunt" : "Hunt now"}
         title="Search LinkedIn with this applicant's job requirements (Alt+H)."
         disabled={!status?.canHunt}
@@ -44,7 +65,8 @@ export function CommandBar() {
       <Button
         id="apply-button"
         variant="primary"
-        accessKey="a"
+        ref={applyButton}
+        aria-keyshortcuts="Alt+A"
         aria-label="Apply to selected jobs"
         disabled={selected === 0}
         busy={apply.loading}

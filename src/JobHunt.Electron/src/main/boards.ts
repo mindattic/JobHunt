@@ -46,9 +46,9 @@ const messageOf = (error: unknown): string => withPageAddresses(error instanceof
 /**
  * Answers the UiHost's board.* requests, and shell.openExternal and shell.openPath. The renderer's BoardArea places the
  * active applicant's view, which the kit then makes; main hides the board's clutter in it, opens the board's home page
- * and reports where it goes.
+ * and reports where it goes. Returns what gives the page of the view being shown.
  */
-export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void {
+export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): () => WebContents | undefined {
   const log = kit.logger.forCategory("boards");
   const ready = (): void => {
     let params: ParamsOf<Contract, "jobhunt.main.ready"> = {};
@@ -144,6 +144,7 @@ export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void 
     connection.stop();
   });
   void connection.start();
+  return () => boards.current();
 }
 
 type Log = ReturnType<MindAtticApp["logger"]["forCategory"]>;
@@ -164,12 +165,12 @@ class BoardViews {
 
   /** The page of the view being shown; undefined when none is. */
   get url(): string | undefined {
-    return this.#current()?.getURL();
+    return this.current()?.getURL();
   }
 
   /** True when the view being shown holds a live cookie; its value never leaves main. */
   async hasCookie({ url, name }: BoardHasCookieRequest): Promise<boolean> {
-    const contents = this.#current();
+    const contents = this.current();
     if (!contents) return false;
     const cookies = await contents.session.cookies.get({ url, name });
     return cookies.some((cookie) => cookie.value !== "");
@@ -231,14 +232,15 @@ class BoardViews {
   }
 
   show(url: string): void {
-    const contents = this.#current();
+    const contents = this.current();
     if (!contents) throw new Error("No board view is open.");
     if (!/^https?:\/\//i.test(url)) throw new Error("A board view opens http(s) addresses only.");
     // The view shows a failed load itself.
     contents.loadURL(url).catch(() => undefined);
   }
 
-  #current(): WebContents | undefined {
+  /** The view being shown; undefined when none is. */
+  current(): WebContents | undefined {
     return this.#shown === undefined ? undefined : this.#views.get(this.#shown);
   }
 

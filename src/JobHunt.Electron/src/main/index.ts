@@ -2,6 +2,7 @@ import { createApp } from "@mindattic/electron-main";
 import { BOARD_BROWSER } from "../boardView";
 import { boardBrowser, hostBoards } from "./boards";
 import { chooseDebugPort } from "./debugPort";
+import { devToolsKeys } from "./devTools";
 
 const starting = createApp({
   name: "jobhunt",
@@ -19,5 +20,7 @@ const starting = createApp({
 });
 
 void starting.then((kit) => {
-  if (kit?.backend) hostBoards(kit, kit.backend);
+  if (!kit) return;
+  const board = kit.backend ? hostBoards(kit, kit.backend) : undefined;
+  devToolsKeys(kit, () => board?.());
 });

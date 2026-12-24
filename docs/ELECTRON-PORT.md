@@ -56,6 +56,17 @@ The native `x:Name`s (`PanelColumn`, `Panel`, `BoardTabs`, `BoardAddressBar`, `B
 `board-tabs`, `board-address`, `board-host`, `hunt-button`, `status-text`, `apply-button`, `dry-run-badge`, and the
 command bar keeps the accessible names `Hunt now`, `Status`, `Apply to selected jobs` and the Alt+H / Alt+A keys.
 
+## Keys, messages and window state (JH-T134)
+
+- **Alt+H, Alt+A** click Hunt now / Stop hunt and Apply (`CommandBar.tsx`): nothing when the button is disabled or
+  still working, or under a dialog, and a held key clicks once. They don't fire while a board page has the focus. WPF
+  has no window-wide binding either, only the two buttons' access keys (`MainWindow.xaml`).
+- **Escape** takes the message (toast) away, except under a dialog, where it is the dialog's. An info message also goes
+  after 6 s; an error stays.
+- **F11 / F10** open the panel's / shown board's developer tools in an unpackaged (dev) build only (`main/devTools.ts`, a
+  `before-input-event` handler: the application menu is the renderer's Help menu).
+- **Window state:** the kit keeps the window's place, size and maximised state in `userData/window-state.json`.
+
 ## Windows and views
 
 | File | Lines | Notes |
