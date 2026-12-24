@@ -19,8 +19,8 @@ out), `R:\Apps` shortcuts, Auto.GamePlay's TourGroup and MindAttic.Scheduler's j
 | Caller | Where | What it uses | Verdict |
 |---|---|---|---|
 | Auto.GamePlay TourGroup entry `JobHunt` | `Auto.GamePlay/tours/mindattic.tourgroup.json:616-638` | `kind: "app"`, `exe: "JobHunt.App.exe"`, `record: false`, stops by DOM id and by board-tab text (table below) | **repointed**: `kind: "electron"`, `exe: "JobHunt.Electron.exe"`, `record: false` kept, stops unchanged (a task in Auto.GamePlay, filed with the Release feature) |
-| Start-menu shortcut `R:\Apps\MindAttic Apps\JobHunt.lnk` | target `R:\Apps\JobHunt\JobHunt.App.exe`, made by `mindattic-agent-standard/shared/refresh-shortcuts.ps1` from run.ps1's `Exe` | the exe name | **kept**: regenerated once run.ps1's override says `Exe = 'JobHunt.Electron.exe'` (Release feature, this repo) |
-| run.ps1 override | `run.ps1:44`, `run.ps1:46-51` | `Exe = 'JobHunt.App.exe'`; after a deploy it runs `JobHunt.App.exe --write-settings-manifest` | **repointed** in this repo: `.agent/publish.json` `kind: electron` with `beside` the WPF project until parity; the manifest step runs `resources\backend\JobHunt.UiHost.exe --write-settings-manifest` |
+| Start-menu shortcut `R:\Apps\MindAttic Apps\JobHunt.lnk` | target `R:\Apps\JobHunt\JobHunt.App.exe`, made by `mindattic-agent-standard/shared/refresh-shortcuts.ps1` from run.ps1's `Exe` | the exe name | **kept** on the WPF app until the parity check (JH-T142); regenerated once run.ps1's override says `Exe = 'JobHunt.Electron.exe'` (JH-T144) |
+| run.ps1 override | `run.ps1:44`, `run.ps1:46-51` | `Exe = 'JobHunt.App.exe'`; after a deploy it runs `JobHunt.App.exe --write-settings-manifest` | **kept** until the parity check (JH-T142), then `Exe = 'JobHunt.Electron.exe'` and the manifest step runs `resources\backend\JobHunt.UiHost.exe --write-settings-manifest` (JH-T144). `.agent/publish.json` is `kind: electron` with `beside` the WPF project, so a redeploy ships both apps (JH-T137) |
 | `--write-settings-manifest` switch | `JobHunt.App/App.xaml.cs:27`, `:67-74` | install step: imports preferences into Vault, writes the manifest, exits | **kept** by the UiHost (standard section 6: headless switches move to the UiHost) |
 | MindAttic.Vault settings tab | `JobHunt.Core/Settings/JobHuntSettings.cs:11,18` (`[SettingsApp("JobHunt")]`), `MindAttic.Vault/MindAttic.Vault.Ecosystem.Tests/Ecosystem.cs:26` | app id `JobHunt`; the panel's `openVault` calls `VaultSettings.Open(AppId)` | **kept**: the UiHost reads the same settings and opens the same tab |
 | MindAttic.Vault app-scoped keys | `MindAttic.Vault/MindAttic.Vault/Credentials/KeyImporter.cs:55` (`["jobhunt"] = "JobHunt"`), `JobHunt.Core/Llm/ByokKeys.cs:18` | app id `JobHunt` | **kept**: Core code, unchanged by the port |
@@ -88,6 +88,13 @@ become kit dialogs and `shell.pickFile`.
 
 `createApp({ window: { width: 1600, height: 1000, minWidth: 1000, minHeight: 600 } })`, title `JobHunt`.
 F11 (panel) and F10 (board) open dev tools in Debug only (`MainWindow.xaml.cs:111-118`).
+
+## Beside the WPF app (JH-T137)
+
+- **Links:** `registerProtocol: false`, so starting the Electron app doesn't make it Windows' handler for `jobhunt://`. The
+  WPF app registers none either; the switch to Electron as the default decides it (JH-T144).
+- **Both open:** the WPF app has no single-instance lock and no host, so the Electron app starts its own UiHost, takes a
+  free DevTools port when the WPF boards have 9367, and shares the database and settings with it.
 
 ## DevTools port (JH-T148)
 

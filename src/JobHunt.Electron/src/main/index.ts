@@ -8,6 +8,8 @@ const starting = createApp({
   name: "jobhunt",
   title: "JobHunt",
   protocol: "jobhunt",
+  // The WPF app stays the default until the parity check: starting this one must not claim jobhunt:// links (JH-T144).
+  registerProtocol: false,
   bridgeRole: "electron",
   window: { width: 1600, height: 1000, minWidth: 1000, minHeight: 600 },
   backend: {

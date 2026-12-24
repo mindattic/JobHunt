@@ -1,16 +1,17 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    This repo's run menu: 1) Redeploy  2) Run Debug  3) Run Release  (the MindAttic standard, MAT-T279).
+    This repo's run menu: 1) Run  2) Redeploy  3) Exit  (the MindAttic standard, MAT-T279).
 
 .DESCRIPTION
     Copied from MindAttic.Agency\shared\templates\run.ps1 (Write-RunPs1 in deploy-lib.ps1). run.bat beside it
     (Write-RunBat) opens the same menu on a double-click. Everything else lives in deploy-lib.ps1's Invoke-AppRun:
-      1) Redeploy     build Release and deploy it to <Temp folder>\Apps\<repo> (what /release does)
-      2) Run Debug    from the repo: .NET builds Debug and runs it from bin in this console (extra arguments pass
-                      through); Unity/Unreal open the project in the editor. Debug is never deployed.
-      3) Run Release  the deployed copy, started the way a double-click would start it
-    Picks combine: 13 is Deploy & Run (redeploy, then run the installed Release copy).
+      Redeploy     build the WPF app (JobHunt.App.exe) and the Electron app (JobHunt.Electron.exe with its UiHost in
+                   resources\backend) in Release and deploy both to <Release folder>\JobHunt (what /release does)
+      Run          (-RunRelease) the deployed WPF JobHunt.App.exe, the default until the Electron app's parity check (JH-T142)
+      -RunDebug    not on the menu: npm run dev in src\JobHunt.Electron (the Electron app from source); extra
+                   arguments pass through. Debug is never deployed.
+    Picks combine: 21 is Redeploy, then Run.
 
     Finding deploy-lib.ps1, first match wins:
       1. $env:MINDATTIC_DEPLOY_LIB, the full path of a deploy-lib.ps1 (a dev copy, or a workspace elsewhere)
@@ -20,7 +21,8 @@
                                                                     sync-workspace-copy.ps1 runs)
       3. the same two under D:\Projects\MindAttic (repos in another workspace root, e.g. D:\Projects\GunGreenEyes)
 
-    The repo's own differences go in the override block below (or in .agent\run.json; this block's keys win).
+    .agent\publish.json makes this an electron plan with the WPF app beside it; the override block below names the
+    WPF app as the one Run and the shortcut open.
 
 .EXAMPLE
     .\run.ps1                    the menu

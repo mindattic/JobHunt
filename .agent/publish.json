@@ -1,0 +1,6 @@
+{
+  "kind": "electron",
+  "app": "src/JobHunt.Electron",
+  "uiHost": "JobHunt.UiHost/JobHunt.UiHost.csproj",
+  "beside": ["JobHunt.App/JobHunt.App.csproj"]
+}

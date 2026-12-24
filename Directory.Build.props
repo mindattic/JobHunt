@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- The release number; the Electron app's packaging (mindattic-electron release) reads it from here. -->
+    <Version>1</Version>
+  </PropertyGroup>
+</Project>

@@ -92,7 +92,13 @@ cd JobHunt
 .\run.ps1 -Redeploy -RunRelease
 ```
 
-`run.ps1` and `run.bat` are the MindAttic standard run menu: **1) Redeploy** builds Release and deploys it to `<Release folder>\JobHunt` (`R:\Apps\JobHunt` here; stopping a JobHunt that runs from there; what `/release` does), **2) Run Debug** builds Debug and runs it from the repo's `bin` folder (Debug is never deployed), and **3) Run Release** starts the installed Release copy without building. Picks combine: `13` (or `-Redeploy -RunRelease`, as above) is Deploy & Run. A double-click on `run.bat` opens the menu, and `-DryRun` prints what would be built and launched. Each Release redeploy refreshes JobHunt's MindAttic Vault settings manifest. Your data under `%LocalAppData%\MindAttic\JobHunt\` and your documents are never touched by a redeploy.
+`run.ps1` and `run.bat` are the MindAttic standard run menu: **1) Run** starts the installed WPF `JobHunt.App.exe` without building, and **2) Redeploy** builds the WPF app and [the Electron app](#the-electron-app) in Release and deploys both to `<Release folder>\JobHunt` (`R:\Apps\JobHunt` here; stopping a JobHunt that runs from there; what `/release` does). Picks combine: `21` (or `-Redeploy -RunRelease`, as above) is Redeploy, then Run. Redeploy also needs Node.js and npm. `-RunDebug` runs the Electron app from source (`npm run dev`, after `dotnet build JobHunt.UiHost`); to debug the WPF app, use `dotnet run --project JobHunt.App`. Debug is never deployed. A double-click on `run.bat` opens the menu, and `-DryRun` prints what would be built and launched. Each Release redeploy refreshes JobHunt's MindAttic Vault settings manifest. Your data under `%LocalAppData%\MindAttic\JobHunt\` and your documents are never touched by a redeploy.
+
+### The Electron app
+
+`JobHunt.Electron` is being built beside the WPF app and becomes the default only after a recorded parity check ([SPEC.md](SPEC.md), section 9). Redeploy puts `JobHunt.Electron.exe` in the same folder as `JobHunt.App.exe`, with its backend in `resources\backend\JobHunt.UiHost.exe`; the build stops if the two apps would share a file name. The shortcut, the menu's Run and the tour still open the WPF app. To start the Electron app, open `R:\Apps\JobHunt\JobHunt.Electron.exe`.
+
+Both apps use the same database, documents and settings, but each keeps its own board sign-ins. They can be open together, and neither knows what the other is doing, so don't hunt in both at once. How each part of the WPF app maps to the Electron one is in [ELECTRON-PORT.md](ELECTRON-PORT.md).
 
 ### First run
 
@@ -206,6 +212,8 @@ Never delete or regenerate existing migrations. Real databases already record th
 |---|---|
 | `JobHunt.Core` | Models, EF Core `JobHuntDb` and migrations, `ProfileStore`, `JobStore`, `SettingsStore`, `IJobBoard` with `LinkedInJobBoard` and `IndeedJobBoard`, `HuntRunner`, `FitScorer`, `DocumentNaming`, BYOK (`ByokKeys`) and `IJobHuntLlm` over MindAttic.Legion. |
 | `JobHunt.App` | WPF host: the panel (`wwwroot/panel.*`) and the board pane, bridged over postMessage, plus the native command bar. |
+| `JobHunt.UiHost` | The Electron app's backend, with no window: `JobHunt.Core`'s session on MindAttic.Components.Electron.Host. |
+| `src/JobHunt.Electron` | The Electron app's window, on the MindAttic.Components Electron kit. |
 | `JobHunt.Tests` | NUnit tests against real in-memory SQLite, using the app's own migrations. |
 | `tools` | Deploy script, page-script and end-to-end verifiers, and saved board fixtures. |
 
