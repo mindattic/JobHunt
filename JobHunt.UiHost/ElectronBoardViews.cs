@@ -3,6 +3,7 @@ using AutoWebNav;
 using JobHunt.Contract;
 using JobHunt.Core.Boards;
 using JobHunt.Core.Session;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.UiHost;
 
@@ -47,7 +48,7 @@ public sealed class ElectronBoardViews(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.LogWarning(ex, "JobHunt isn't listed for Live Observation");
+            log.LogWarning("JobHunt isn't listed for Live Observation: {Error}", LogSafe.Error(ex));
         }
     }
 
@@ -157,7 +158,7 @@ public sealed class ElectronBoardViews(
         }
         catch (Exception ex)
         {
-            log.LogWarning(ex, "A board page's load wasn't handled");
+            log.LogWarning("A {Board} page's load wasn't handled: {Error}", viewBoard?.DisplayName, LogSafe.Error(ex));
         }
     }
 

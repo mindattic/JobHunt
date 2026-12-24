@@ -1,7 +1,7 @@
 import { BridgeClient, BridgeConnection, BridgeEvents } from "@mindattic/electron-bridge";
 import type { EventOf, ParamsOf } from "@mindattic/electron-bridge/contract";
 import { loopbackEndpoint } from "@mindattic/electron-bridge/main";
-import type { BackendSupervisor, BrowserOptions, MindAtticApp } from "@mindattic/electron-main";
+import { withPageAddresses, type BackendSupervisor, type BrowserOptions, type MindAtticApp } from "@mindattic/electron-main";
 import { app, type WebContents } from "electron";
 import type contract from "../../contract";
 import { BOARD_BROWSER, boardInstance } from "../boardView";
@@ -38,7 +38,9 @@ export const boardBrowser: BrowserOptions = {
   dialogs: "accept",
 };
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+// A failed load names the whole address in its message, and a search's query says what and where the applicant is
+// looking, so addresses are cut before the text is logged or sent to the UiHost.
+const messageOf = (error: unknown): string => withPageAddresses(error instanceof Error ? error.message : String(error));
 
 /**
  * Answers the UiHost's board.* requests, and shell.openExternal and shell.openPath. The renderer's BoardArea places the

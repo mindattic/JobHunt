@@ -1,6 +1,7 @@
 using JobHunt.Contract;
 using JobHunt.Core.Session;
 using MindAttic.Components.Electron.Host;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.UiHost;
 
@@ -44,7 +45,7 @@ public sealed class SessionStatePublisher(
         };
         foreach (var slice in Enum.GetValues<SessionSlice>()) Publish(slice);
         try { await session.StartAsync(); }
-        catch (Exception ex) { log.LogError(ex, "The JobHunt session didn't start"); }
+        catch (Exception ex) { log.LogError("The JobHunt session didn't start: {Error}", LogSafe.Error(ex)); }
     }
 
     public Task StopAsync(CancellationToken cancellationToken)

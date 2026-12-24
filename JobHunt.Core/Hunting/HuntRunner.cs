@@ -6,6 +6,7 @@ using JobHunt.Core.Profile;
 using JobHunt.Core.Scoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.Core.Hunting;
 
@@ -59,7 +60,7 @@ public sealed class HuntRunner(
         var message = "";
 
         void Report(string m) => progress?.Report(new HuntProgress(m, seen, fresh, recommended));
-        log.LogInformation("Hunt started for user {User}: {Terms} on {Board}", user.Id, string.Join(", ", search.SearchTerms), board.DisplayName);
+        log.LogInformation("Hunt started for user {User}: {Count} search terms on {Board}", user.Id, search.SearchTerms.Count, board.DisplayName);
 
         try
         {
@@ -118,7 +119,7 @@ public sealed class HuntRunner(
         catch (Exception ex)
         {
             // Never leave a run unrecorded, whatever went wrong.
-            log.LogError(ex, "Hunt failed for user {User}", user.Id);
+            log.LogError("Hunt on {Board} failed for user {User}: {Error}", board.DisplayName, user.Id, LogSafe.Error(ex));
             stop = HuntStop.Failed;
             message = $"The hunt stopped after {seen} jobs: {ex.Message}";
         }
@@ -161,7 +162,7 @@ public sealed class HuntRunner(
             catch (TimeoutException ex)
             {
                 // One page that won't answer shouldn't end the hunt; keep what the card said.
-                log.LogWarning(ex, "Details for job {Id} timed out; keeping the listing only", card.ExternalId);
+                log.LogWarning("Details for job {Id} timed out; keeping the listing only: {Error}", card.ExternalId, LogSafe.Error(ex));
             }
             if (details != null)
             {

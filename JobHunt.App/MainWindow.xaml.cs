@@ -12,6 +12,7 @@ using JobHunt.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.App;
 
@@ -205,7 +206,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Panel action {Action} failed", action);
+            log.LogError("Panel action {Action} failed: {Error}", action, LogSafe.Error(ex));
             await ToastAsync($"That didn't work: {ex.Message}", error: true);
         }
     }

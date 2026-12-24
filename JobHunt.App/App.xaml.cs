@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MindAttic.Vault.Paths;
 using Serilog;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.App;
 
@@ -35,13 +36,13 @@ public partial class App : Application
         // unexpected error should not cost the user their session.
         DispatcherUnhandledException += (_, ex) =>
         {
-            Log.Error(ex.Exception, "Unhandled UI exception");
+            Log.Error("Unhandled UI exception: {Error:l}", LogSafe.Error(ex.Exception));
             MessageBox.Show($"JobHunt hit an unexpected error and logged it to:\n{logDbPath}\n\nYou can keep working.",
                 "JobHunt", MessageBoxButton.OK, MessageBoxImage.Warning);
             ex.Handled = true;
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Fatal(ex.ExceptionObject as Exception, "Unhandled exception");
-        TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error(ex.Exception, "Unobserved task exception"); ex.SetObserved(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Fatal("Unhandled exception: {Error:l}", LogSafe.Error(ex.ExceptionObject as Exception));
+        TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Error("Unobserved task exception: {Error:l}", LogSafe.Error(ex.Exception)); ex.SetObserved(); };
 
         var host = Host.CreateDefaultBuilder()
             .UseSerilog()
@@ -58,7 +59,7 @@ public partial class App : Application
         {
             // Without a database there is no app to keep working in — say so plainly and exit
             // rather than show the generic "you can keep working" message over an empty screen.
-            Log.Fatal(ex, "The database could not be opened or upgraded");
+            Log.Fatal("The database could not be opened or upgraded: {Error:l}", LogSafe.Error(ex));
             MessageBox.Show($"JobHunt couldn't open its database:\n{paths.DatabasePath}\n\n{ex.Message}\n\nDetails are in:\n{logDbPath}",
                 "JobHunt", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);

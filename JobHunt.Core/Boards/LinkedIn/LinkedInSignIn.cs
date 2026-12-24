@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace JobHunt.Core.Boards.LinkedIn;
 
 using JobHunt.Core.Boards;
+using JobHunt.Core.Diagnostics;
 
 /// <summary>
 /// Signs in to LinkedIn with the saved account when the pane is signed out. It types into the real
@@ -58,10 +59,14 @@ public sealed class LinkedInSignIn(ILogger<LinkedInSignIn> log) : IBoardSignIn
             page = await ProbeAsync(browser, ct);
             if (page.SignedIn) return new(SignInStatus.AlreadySignedIn, "Already signed in to LinkedIn.");
             if (page.Challenge) return NeedsYou();
-            if (!page.LoginForm) return new(SignInStatus.Failed, "LinkedIn's sign-in form didn't appear.");
+            if (!page.LoginForm)
+            {
+                log.LogWarning("LinkedIn's sign-in form didn't appear on {Page}", LogSafe.Address(page.Url));
+                return new(SignInStatus.Failed, "LinkedIn's sign-in form didn't appear.");
+            }
         }
 
-        log.LogInformation("Signing in to LinkedIn as {Email}", email);
+        log.LogInformation("Signing in to LinkedIn on {Page}", LogSafe.Address(page.Url));
         await FillAsync(browser, "#username, input[name=\"session_key\"]", email, ct);
         await FillAsync(browser, "#password, input[name=\"session_password\"]", password, ct);
         await ClickAsync(browser, "button[type=submit][aria-label*=\"Sign in\" i], form[action*=\"login\"] button[type=submit], button[data-litms-control-urn*=\"login-submit\"]", ct);
@@ -80,10 +85,11 @@ public sealed class LinkedInSignIn(ILogger<LinkedInSignIn> log) : IBoardSignIn
             if (page.Challenge) return NeedsYou();
             if (page.LoginForm && page.Error.Length > 0)
             {
-                log.LogWarning("LinkedIn rejected the sign-in: {Error}", page.Error);
+                log.LogWarning("LinkedIn rejected the sign-in on {Page}: its message is {About}", LogSafe.Address(page.Url), LogSafe.SignInError(page.Error));
                 return new(SignInStatus.Failed, $"LinkedIn rejected the sign-in: {page.Error}");
             }
         }
+        log.LogWarning("LinkedIn didn't finish signing in; the last page was {Page}", LogSafe.Address(page.Url));
         return new(SignInStatus.Failed, "LinkedIn didn't finish signing in. Check the LinkedIn pane.");
     }
 

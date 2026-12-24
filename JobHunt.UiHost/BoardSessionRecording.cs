@@ -6,6 +6,7 @@ using AutoWebNav;
 using JobHunt.Core.Boards;
 using JobHunt.Core.Data;
 using MindAttic.Export.Artifacts;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.UiHost;
 
@@ -334,7 +335,7 @@ public sealed partial class BoardSessionRecording : IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                log.LogWarning(ex, "The session recording wasn't written; it is tried again");
+                log.LogWarning("The session recording wasn't written; it is tried again: {Error}", LogSafe.Error(ex));
             }
         }
     }

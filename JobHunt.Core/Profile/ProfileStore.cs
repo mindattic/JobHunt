@@ -86,7 +86,7 @@ public sealed class ProfileStore(IDbContextFactory<JobHuntDb> dbFactory, TimePro
             incoming.CreatedAt = now;
             db.Profiles.Add(incoming);
             await db.SaveChangesAsync(ct);
-            log.LogInformation("User {Id} created: {Name}", incoming.Id, incoming.DisplayName);
+            log.LogInformation("User {Id} created", incoming.Id);
             return incoming;
         }
 
@@ -116,7 +116,7 @@ public sealed class ProfileStore(IDbContextFactory<JobHuntDb> dbFactory, TimePro
             fresh => { foreach (var b in fresh.Bullets) b.Id = 0; });
 
         await db.SaveChangesAsync(ct);
-        log.LogInformation("User {Id} saved: {Name}", stored.Id, stored.DisplayName);
+        log.LogInformation("User {Id} saved", stored.Id);
         return stored;
     }
 
@@ -140,7 +140,7 @@ public sealed class ProfileStore(IDbContextFactory<JobHuntDb> dbFactory, TimePro
         var imported = ProfileTransfer.Import(json);
         ClearIds(imported);
         imported.DeletedAt = null;
-        log.LogInformation("Importing a profile as a new user: {Name}", imported.DisplayName);
+        log.LogInformation("Importing a profile as a new user");
         return SaveAsync(imported, ct);
     }
 

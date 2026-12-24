@@ -3,6 +3,7 @@ using System.Text.Json;
 using JobHunt.Contract;
 using JobHunt.Core.Session;
 using MindAttic.Components.Electron.Host;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.UiHost;
 
@@ -143,7 +144,7 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
         catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or TimeoutException
             || ex is InvalidOperationException and not ObjectDisposedException)
         {
-            log.LogError(ex, "{Action} failed", name);
+            log.LogError("{Action} failed: {Error}", name, LogSafe.Error(ex));
             throw new HostMethodException(ActionFailed, ex.Message);
         }
     }

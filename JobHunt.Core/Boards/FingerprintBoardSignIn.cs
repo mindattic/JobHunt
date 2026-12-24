@@ -1,5 +1,6 @@
 using AutoWebNav;
 using Microsoft.Extensions.Logging;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.Core.Boards;
 
@@ -106,18 +107,30 @@ public sealed class FingerprintBoardSignIn(FingerprintResolver resolver, BoardSi
             if (await IsSignedInAsync(browser, ct)) return new(SignInStatus.AlreadySignedIn, $"Already signed in to {profile.BoardName}.");
             if (await LooksLikeChallengeAsync(browser, ct)) return NeedsYou();
             emailField = await resolver.ResolveAsync(browser, profile.EmailField, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
-            if (!emailField.Found) return new(SignInStatus.Failed, $"{profile.BoardName}'s sign-in form didn't appear.");
+            if (!emailField.Found)
+            {
+                log.LogWarning("{Board}'s sign-in form wasn't found on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
+                return new(SignInStatus.Failed, $"{profile.BoardName}'s sign-in form didn't appear.");
+            }
         }
 
-        log.LogInformation("Signing in to {Board} as {Email}", profile.BoardName, email);
+        log.LogInformation("Signing in to {Board} on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
         await BrowserActions.TypeViaKeystrokesAsync(browser, emailField.CenterX, emailField.CenterY, email, ct);
 
         var passwordField = await resolver.ResolveAsync(browser, profile.PasswordField, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
-        if (!passwordField.Found) return new(SignInStatus.Failed, $"{profile.BoardName}'s password field didn't appear.");
+        if (!passwordField.Found)
+        {
+            log.LogWarning("{Board}'s password field wasn't found on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
+            return new(SignInStatus.Failed, $"{profile.BoardName}'s password field didn't appear.");
+        }
         await BrowserActions.TypeViaKeystrokesAsync(browser, passwordField.CenterX, passwordField.CenterY, password, ct);
 
         var submit = await resolver.ResolveAsync(browser, profile.SubmitButton, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
-        if (!submit.Found) return new(SignInStatus.Failed, $"{profile.BoardName}'s sign-in button wasn't found.");
+        if (!submit.Found)
+        {
+            log.LogWarning("{Board}'s sign-in button wasn't found on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
+            return new(SignInStatus.Failed, $"{profile.BoardName}'s sign-in button wasn't found.");
+        }
         await browser.ClickAtPointAsync(submit.CenterX, submit.CenterY, ct);
 
         var waited = 0;
@@ -146,11 +159,13 @@ public sealed class FingerprintBoardSignIn(FingerprintResolver resolver, BoardSi
                 if (error.Found)
                 {
                     var message = string.IsNullOrWhiteSpace(error.Text) ? "the sign-in was rejected." : error.Text;
-                    log.LogWarning("{Board} rejected the sign-in: {Error}", profile.BoardName, message);
+                    log.LogWarning("{Board} rejected the sign-in on {Page}: its message is {About}",
+                        profile.BoardName, LogSafe.Address(browser.CurrentUrl), LogSafe.SignInError(message));
                     return new(SignInStatus.Failed, $"{profile.BoardName} rejected the sign-in: {message}");
                 }
             }
         }
+        log.LogWarning("{Board} didn't finish signing in; the last page was {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
         return new(SignInStatus.Failed, $"{profile.BoardName} didn't finish signing in. Check the {profile.BoardName} pane.");
     }
 

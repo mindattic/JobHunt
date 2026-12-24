@@ -3,6 +3,7 @@ using System.Text.Json;
 using AutoWebNav;
 using JobHunt.Core.Jobs;
 using Microsoft.Extensions.Logging;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.Core.Boards.LinkedIn;
 
@@ -63,7 +64,7 @@ public sealed class LinkedInSearcher(IBrowserSurface browser, IActionPacer pacer
             if (page.State is "results") break;
             if (DateTime.UtcNow > deadline)
             {
-                log.LogWarning("No results list appeared at {Url}", url);
+                log.LogWarning("No results list appeared at {Url}", LogSafe.Address(url));
                 return ResultsPage.Of(ResultsState.Unrecognized, url);
             }
             await pacer.BriefAsync(ct);
@@ -83,7 +84,7 @@ public sealed class LinkedInSearcher(IBrowserSurface browser, IActionPacer pacer
             .Select(c => new ListingCard(c.Id, LinkedInText.Undouble(c.Title), LinkedInText.Undouble(c.Company),
                 LinkedInText.Undouble(c.Location), c.QuickApply, c.Applied, c.Promoted))
             .ToList();
-        log.LogInformation("Read {Count} cards from {Url}", cards.Count, url);
+        log.LogInformation("Read {Count} cards from {Url}", cards.Count, LogSafe.Address(url));
         return new ResultsPage(ResultsState.Results, cards, url);
     }
 

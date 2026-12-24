@@ -4,6 +4,7 @@ using AutoWebNav;
 using JobHunt.Core.Boards.LinkedIn;
 using JobHunt.Core.Jobs;
 using Microsoft.Extensions.Logging;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.Core.Boards.Indeed;
 
@@ -76,7 +77,7 @@ public sealed class IndeedSearcher(IBrowserSurface browser, IActionPacer pacer, 
             if (page.State is "results") break;
             if (DateTime.UtcNow > deadline)
             {
-                log.LogWarning("No results list appeared at {Url}", url);
+                log.LogWarning("No results list appeared at {Url}", LogSafe.Address(url));
                 return ResultsPage.Of(ResultsState.Unrecognized, url);
             }
             await pacer.BriefAsync(ct);
@@ -97,7 +98,7 @@ public sealed class IndeedSearcher(IBrowserSurface browser, IActionPacer pacer, 
         if (page.NextStart is int nextStart && nextStart > (page.PageStart ?? 0))
             observedPageSize = nextStart - (page.PageStart ?? 0);
         bool? hasNext = page.NextStart != null ? true : page.Paginated ? false : null;
-        log.LogInformation("Read {Count} cards from {Url} (page size {PageSize}, next page {HasNext})", cards.Count, url, PageSize, hasNext?.ToString() ?? "unknown");
+        log.LogInformation("Read {Count} cards from {Url} (page size {PageSize}, next page {HasNext})", cards.Count, LogSafe.Address(url), PageSize, hasNext?.ToString() ?? "unknown");
         return new ResultsPage(ResultsState.Results, cards, url, hasNext);
     }
 

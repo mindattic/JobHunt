@@ -50,7 +50,7 @@ public sealed class SearchStore(IDbContextFactory<JobHuntDb> dbFactory, ILogger<
         if (search.Id == 0) db.Searches.Add(search);
         else db.Searches.Update(search);
         await db.SaveChangesAsync(ct);
-        log.LogInformation("Job requirements {Id} saved for user {User}: {Terms}", search.Id, search.UserProfileId, string.Join(", ", search.SearchTerms));
+        log.LogInformation("Job requirements {Id} saved for user {User}: {Count} search terms", search.Id, search.UserProfileId, search.SearchTerms.Count);
         return search;
     }
 

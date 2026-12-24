@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using MindAttic.Components.Wpf.Controls;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.App;
 
@@ -112,7 +113,8 @@ internal sealed class WpfBoardViews(
         // A native dialog would block the renderer and hang every script call behind it.
         view.CoreWebView2.ScriptDialogOpening += (_, args) =>
         {
-            log.LogWarning("Board page raised a {Kind} dialog: {Message} — auto-accepting", args.Kind, args.Message);
+            // The dialog's text is the page's, and may name the applicant.
+            log.LogWarning("{Board} page raised a {Kind} dialog — auto-accepting", board.DisplayName, args.Kind);
             args.Accept();
         };
 

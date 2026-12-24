@@ -10,6 +10,7 @@ using JobHunt.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MindAttic.Export.Artifacts;
+using JobHunt.Core.Diagnostics;
 
 namespace JobHunt.Core.Session;
 
@@ -203,7 +204,7 @@ public sealed class JobHuntSession(
         try { surface = await views.ShowAsync(userId, Board); }
         catch (Exception ex)
         {
-            log.LogError(ex, "The {Board} pane failed to start for user {User}", Board.DisplayName, userId);
+            log.LogError("The {Board} pane failed to start for user {User}: {Error}", Board.DisplayName, userId, LogSafe.Error(ex));
             await RaiseStatusAsync();
             await NotifyAsync($"{Board.DisplayName} couldn't start: {ex.Message}", error: true);
             return false;
@@ -229,7 +230,7 @@ public sealed class JobHuntSession(
         if (Hunting && !force) return;
         var surface = boardSurface;
         try { if (!force && await IsBoardSignedInAsync(surface)) return; }
-        catch (Exception ex) when (!ReferenceEquals(surface, boardSurface)) { log.LogDebug(ex, "Pane replaced while checking sign-in"); return; }
+        catch (Exception ex) when (!ReferenceEquals(surface, boardSurface)) { log.LogDebug("Pane replaced while checking sign-in: {Error}", LogSafe.Error(ex)); return; }
         SignInResult result;
         try
         {
@@ -239,9 +240,11 @@ public sealed class JobHuntSession(
         catch (Exception ex) when (!ReferenceEquals(surface, boardSurface))
         {
             // The applicant was switched mid-sign-in and this view is gone — nothing to report.
-            log.LogDebug(ex, "Sign-in abandoned: the board pane was replaced");
+            log.LogDebug("Sign-in abandoned: the board pane was replaced: {Error}", LogSafe.Error(ex));
             return;
         }
+        if (result.Status is not (SignInStatus.AlreadySignedIn or SignInStatus.SignedIn))
+            log.LogWarning("{Board} sign-in for user {User}: {Status}", Board.DisplayName, userId, result.Status);
         if (result.Status != SignInStatus.AlreadySignedIn || force)
             await NotifyAsync(result.Message, error: result.Status is SignInStatus.Failed or SignInStatus.NeedsYou);
     }
@@ -264,7 +267,7 @@ public sealed class JobHuntSession(
         if (!ReferenceEquals(surface, boardSurface) || Hunting) return;   // a replaced view, or the hunt owns it
         bool signedIn;
         try { signedIn = await IsBoardSignedInAsync(surface); }
-        catch (Exception ex) { log.LogDebug(ex, "Couldn't read the pane's sign-in state"); return; }
+        catch (Exception ex) { log.LogDebug("Couldn't read the pane's sign-in state: {Error}", LogSafe.Error(ex)); return; }
         if (!ReferenceEquals(surface, boardSurface)) return;   // replaced while it was being read
         Snapshot = Snapshot with { Board = new BoardStatusSnapshot(ActiveBoardId, signedIn) };
         await RaiseAsync(SessionSlice.Boards);
@@ -340,7 +343,7 @@ public sealed class JobHuntSession(
         try { await HuntAsync(userId, boardSurface); }
         catch (Exception ex)
         {
-            log.LogError(ex, "Hunt failed");
+            log.LogError("Hunt on {Board} failed for user {User}: {Error}", Board.DisplayName, userId, LogSafe.Error(ex));
             await NotifyAsync($"The hunt stopped: {ex.Message}", error: true);
         }
         finally
@@ -374,7 +377,7 @@ public sealed class JobHuntSession(
         }
         if (signIn.Status is not (SignInStatus.AlreadySignedIn or SignInStatus.SignedIn))
         {
-            log.LogWarning("Hunt for user {User} not started: {Board} sign-in {Status} ({Message})", userId, board.DisplayName, signIn.Status, signIn.Message);
+            log.LogWarning("Hunt for user {User} not started: {Board} sign-in {Status}", userId, board.DisplayName, signIn.Status);
             await NotifyAsync(signIn.Status == SignInStatus.NoCredentials
                 ? $"Sign in to {board.DisplayName} in the pane on the right (Google, Apple or email all work), then hunt again."
                 : signIn.Message, error: true);
@@ -523,7 +526,7 @@ public sealed class JobHuntSession(
         search.UserProfileId = userId;
         search.SearchTerms = search.SearchTerms.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().ToList();
         var saved = await searches.SaveAsync(search);
-        log.LogInformation("Job requirements saved for user {User}: {Terms}", userId, string.Join(", ", saved.SearchTerms));
+        log.LogInformation("Job requirements saved for user {User}: {Count} search terms", userId, saved.SearchTerms.Count);
         Snapshot = Snapshot with { Search = new SearchSnapshot(saved, PreviewUrls(saved)) };
         await RaiseAsync(SessionSlice.Search);
 
@@ -727,7 +730,7 @@ public sealed class JobHuntSession(
             [new FileType("JobHunt profile", Bare(ProfileTransfer.FileExtension)), new FileType("JSON", "json")]);
         if (path is null) return;
         await WriteChosenFileAsync(path, await profiles.ExportAsync(id));
-        log.LogInformation("Profile of user {User} exported to {Path}", id, path);
+        log.LogInformation("Profile of user {User} exported", id);
         await NotifyAsync($"Exported to {Path.GetFileName(path)}.");
     }
 
@@ -738,7 +741,7 @@ public sealed class JobHuntSession(
             [new FileType("JobHunt profile", Bare(ProfileTransfer.FileExtension), "json")]);
         if (path is null) return;
         var imported = await profiles.ImportAsync(await File.ReadAllTextAsync(path));
-        log.LogInformation("Profile imported from {Path} as user {User}", path, imported.Id);
+        log.LogInformation("Profile imported as user {User}", imported.Id);
         SetActiveUser(imported.Id);
         await RefreshAllAsync();
         await NotifyAsync($"Imported {imported.DisplayName} as a new applicant.");
@@ -751,7 +754,7 @@ public sealed class JobHuntSession(
             [new FileType("JobHunt backup", Bare(DatabaseTransfer.FileExtension))]);
         if (path is null) return;
         await WriteChosenFileAsync(path, await transfer.ExportAsync());
-        log.LogInformation("Database exported to {Path}", path);
+        log.LogInformation("Database exported");
         await NotifyAsync($"Exported to {Path.GetFileName(path)}.");
     }
 
@@ -771,7 +774,7 @@ public sealed class JobHuntSession(
 
         await transfer.ImportAsync(json);
         settings.Load();
-        log.LogInformation("Database imported from {Path}", path);
+        log.LogInformation("Database imported");
         await RefreshSettingsAsync();
         await RefreshAllAsync();
         await NotifyAsync("Backup imported. Saved job-site passwords belong to the old applicants, so enter them again.");
