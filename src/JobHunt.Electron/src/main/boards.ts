@@ -7,6 +7,7 @@ import type contract from "../../contract";
 import { BOARD_BROWSER, boardInstance } from "../boardView";
 import { debugPort } from "./debugPort";
 import { openExternal, openPath } from "./shellOpen";
+import { isRefused, isTestRun } from "./testRun";
 
 type Contract = typeof contract;
 type BoardOpenRequest = EventOf<Contract, "board.open">["params"];
@@ -200,6 +201,12 @@ class BoardViews {
         this.log("warn", `${request.boardId}: its view didn't open again: ${messageOf(error)}`);
       });
     });
+    // In a test run no real board site is asked for anything, by a link, a redirect or a popup either.
+    if (isTestRun()) {
+      contents.session.webRequest.onBeforeRequest((details, callback) => {
+        callback({ cancel: isRefused(details.url) });
+      });
+    }
     this.#report(contents, request);
     await this.#declutter(contents, request);
     // A failed load is shown in the view, and a slow page goes on loading there.

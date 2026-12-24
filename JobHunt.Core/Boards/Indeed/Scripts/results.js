@@ -44,7 +44,9 @@
        !document.querySelector('div.cardOutline, div.result'))) {
     return JSON.stringify({ state: 'challenge', cards: [] });
   }
-  if (/secure\.indeed\.com\/auth|\/account\/login/i.test(url)) return JSON.stringify({ state: 'signedOut', cards: [] });
+  // A stand-in signs in at /auth on its own host.
+  if (/secure\.indeed\.com\/auth|\/account\/login/i.test(url)
+      || (/^\/auth\/?$/i.test(location.pathname) && !/(^|\.)indeed\.com$/i.test(location.hostname))) return JSON.stringify({ state: 'signedOut', cards: [] });
 
   var candidates = document.querySelectorAll('div.cardOutline, div.result');
   var seen = {};

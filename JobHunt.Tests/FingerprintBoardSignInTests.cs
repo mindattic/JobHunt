@@ -75,6 +75,16 @@ public class FingerprintBoardSignInTests
     }
 
     [Test]
+    public async Task TwoStepForm_SendsTheEmail_ThenTypesThePassword()
+    {
+        // Email found, no password until Enter is pressed, then password, button, and the form gone.
+        var browser = new FakeBrowser([Found(), NotFound(), Found(), Found(), NotFound()]) { PasswordAfterEnter = true };
+        var result = await SignIn(Profile()).EnsureSignedInAsync(browser, "https://example.test/login", "renee@example.com", "s3cret", default);
+        Assert.That(result.Status, Is.EqualTo(SignInStatus.SignedIn));
+        Assert.That(browser.Typed, Is.EqualTo(new[] { "renee@example.com", "s3cret" }));
+    }
+
+    [Test]
     public async Task WrongPassword_IsReported()
     {
         var browser = new FakeBrowser([Found(), Found(), Found(), Found(), Found("Wrong email or password.")]);
@@ -90,20 +100,31 @@ public class FingerprintBoardSignInTests
     private sealed class FakeBrowser(params string[] resolves) : IBrowserSurface
     {
         private int next;
+        public bool PasswordAfterEnter { get; init; }
+        private bool entered;
         public List<string> Typed { get; } = [];
         public int Clicks { get; private set; }
         public string CurrentUrl { get; set; } = "https://example.test/login";
 
         public Task<string> EvalAsync(string script, CancellationToken ct) => Task.FromResult(
-            script.Contains("__automataResolve(")
-                ? resolves.Length == 0 ? NotFound() : resolves[Math.Min(next++, resolves.Length - 1)]
+            script == OwnSiteTyping.FocusScript
+                ? JsonSerializer.Serialize(new { top = CurrentUrl, focus = CurrentUrl, tag = "INPUT" })
+                : script.Contains("__automataResolve(")
+                ? resolves.Length == 0 ? NotFound()
+                    // Until Enter, the second answer (no password field) repeats.
+                    : PasswordAfterEnter && next == 1 && !entered ? resolves[1]
+                    : resolves[Math.Min(next++, resolves.Length - 1)]
                 : """{"ok":true,"value":null,"phrase":false,"iframe":false}""");
 
         public Task TypeTextAsync(string text, CancellationToken ct) { Typed.Add(text); return Task.CompletedTask; }
         public Task ClickAtPointAsync(double x, double y, CancellationToken ct) { Clicks++; return Task.CompletedTask; }
         public Task NavigateAsync(string url, CancellationToken ct) { CurrentUrl = url; return Task.CompletedTask; }
         public Task InjectFileAsync(string filePath, string elementJs, CancellationToken ct) => Task.CompletedTask;
-        public Task PressEnterAsync(CancellationToken ct) => Task.CompletedTask;
+        public Task PressEnterAsync(CancellationToken ct)
+        {
+            if (PasswordAfterEnter) { entered = true; next = 2; }
+            return Task.CompletedTask;
+        }
         public Task<double> SetZoomAsync(double factor, CancellationToken ct) => Task.FromResult(1.0);
     }
 }

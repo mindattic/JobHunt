@@ -14,6 +14,9 @@ public interface IJobBoard
 
     string DisplayName { get; }
 
+    /// <summary>True when the board's address is overridden to a stand-in: a test run.</summary>
+    bool IsStandIn => false;
+
     /// <summary>Where the user signs in; the board's session lives in the app's persistent
     /// browser profile, never as a stored password.</summary>
     string SignInUrl { get; }
@@ -47,6 +50,16 @@ public sealed class JobBoardRegistry(IEnumerable<IJobBoard> boards)
         boards.ToDictionary(b => b.Id, StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<IJobBoard> All => byId.Values;
+
+    /// <summary>
+    /// Why <paramref name="url"/> may not be opened, or null when it may. With any board's address
+    /// overridden no real board site is opened, so a half-set test run can't reach one.
+    /// </summary>
+    public string? Refusal(string url) =>
+        byId.Values.Any(b => b.IsStandIn) && BoardSites.IsRealSite(url)
+            ? $"This is a test run (a board's address is overridden), so JobHunt won't open {new Uri(url).Host}. "
+              + "Set both JOBHUNT_LINKEDIN_BASE_URL and JOBHUNT_INDEED_BASE_URL to stand-ins, or clear both."
+            : null;
 
     public IJobBoard Get(string id) =>
         byId.TryGetValue(id, out var board)

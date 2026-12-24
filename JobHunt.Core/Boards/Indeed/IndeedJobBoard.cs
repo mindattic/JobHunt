@@ -23,13 +23,17 @@ public sealed class IndeedJobBoard(ILoggerFactory? logs = null, string? baseUrl 
 
     /// <summary>The site root. JOBHUNT_INDEED_BASE_URL points it at a local stand-in for offline
     /// testing, mirroring JOBHUNT_LINKEDIN_BASE_URL.</summary>
-    public string BaseUrl { get; } = (baseUrl ?? Environment.GetEnvironmentVariable("JOBHUNT_INDEED_BASE_URL") ?? DefaultBaseUrl).TrimEnd('/');
+    public string BaseUrl { get; } = (baseUrl
+        ?? (Environment.GetEnvironmentVariable("JOBHUNT_INDEED_BASE_URL") is { } set && !string.IsNullOrWhiteSpace(set) ? set : DefaultBaseUrl)).TrimEnd('/');
+
+    public bool IsStandIn => !BaseUrl.Equals(DefaultBaseUrl, StringComparison.OrdinalIgnoreCase);
 
     public const string BoardId = "indeed";
 
     public string Id => BoardId;
     public string DisplayName => "Indeed";
-    public string SignInUrl => "https://secure.indeed.com/auth";
+    /// <summary>The real site signs in on a host of its own; a stand-in does it on the one it has.</summary>
+    public string SignInUrl => IsStandIn ? $"{BaseUrl}/auth" : "https://secure.indeed.com/auth";
     public string HomeUrl => $"{BaseUrl}/jobs";
 
     /// <summary>Indeed's account-session cookie, confirmed against a live signed-in pane

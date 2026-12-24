@@ -51,7 +51,9 @@
        !document.querySelector('[data-testid="vj-job-title"], [data-testid="jobsearch-JobInfoHeader-title"], [data-testid="vj-job-description-heading"], #jobDescriptionText'))) {
     return JSON.stringify({ state: 'challenge' });
   }
-  if (/secure\.indeed\.com\/auth|\/account\/login/i.test(location.href)) return JSON.stringify({ state: 'signedOut' });
+  // A stand-in signs in at /auth on its own host.
+  if (/secure\.indeed\.com\/auth|\/account\/login/i.test(location.href)
+      || (/^\/auth\/?$/i.test(location.pathname) && !/(^|\.)indeed\.com$/i.test(location.hostname))) return JSON.stringify({ state: 'signedOut' });
 
   var root = document.querySelector('#jobsearch-ViewjobPaneWrapper') || tid(document, 'viewjob-main-content') || document;
 

@@ -18,7 +18,10 @@ public sealed class LinkedInJobBoard(ILoggerFactory? logs = null, string? baseUr
     /// The site root. Always LinkedIn in use; JOBHUNT_LINKEDIN_BASE_URL points it at a local
     /// stand-in so tools/verify-hunt.mjs can drive the whole hunt through the real app offline.
     /// </summary>
-    public string BaseUrl { get; } = (baseUrl ?? Environment.GetEnvironmentVariable("JOBHUNT_LINKEDIN_BASE_URL") ?? DefaultBaseUrl).TrimEnd('/');
+    public string BaseUrl { get; } = (baseUrl
+        ?? (Environment.GetEnvironmentVariable("JOBHUNT_LINKEDIN_BASE_URL") is { } set && !string.IsNullOrWhiteSpace(set) ? set : DefaultBaseUrl)).TrimEnd('/');
+
+    public bool IsStandIn => !BaseUrl.Equals(DefaultBaseUrl, StringComparison.OrdinalIgnoreCase);
 
     public IBoardSearcher CreateSearcher(IBrowserSurface browser, IActionPacer pacer) =>
         new LinkedInSearcher(browser, pacer, (logs ?? NullLoggerFactory.Instance).CreateLogger<LinkedInSearcher>(), BaseUrl);

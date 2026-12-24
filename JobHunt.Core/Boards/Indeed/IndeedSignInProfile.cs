@@ -10,12 +10,9 @@ namespace JobHunt.Core.Boards.Indeed;
 /// <para>
 /// The signed-in indicator is confirmed against a live pane; the email/password/submit
 /// fingerprints are NOT yet (the pane was already signed in, so the form never showed — confirm
-/// them with Spectator Mode the next time a sign-in is needed). One specific risk: Indeed's sign-in has
-/// historically been a two-step flow (email, then a "Continue" click, then password on a second
-/// screen) rather than both fields on one page. This profile assumes both fields are reachable
-/// without an intermediate click; if that's wrong, <see cref="FingerprintBoardSignIn"/> will
-/// report <see cref="SignInStatus.Failed"/> at the password-field step and this profile needs a
-/// two-step variant.
+/// them with Spectator Mode the next time a sign-in is needed). Indeed's sign-in has historically been a two-step
+/// flow (email, then password on a second screen): <see cref="FingerprintBoardSignIn"/> presses Enter in the email
+/// field when no password field is there, and looks again.
 /// </para>
 /// </summary>
 public static class IndeedSignInProfile

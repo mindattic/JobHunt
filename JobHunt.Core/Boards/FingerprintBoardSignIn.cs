@@ -101,7 +101,7 @@ public sealed class FingerprintBoardSignIn(FingerprintResolver resolver, BoardSi
             return new(SignInStatus.NoCredentials, $"No saved {profile.BoardName} password — sign in in the {profile.BoardName} pane.");
 
         var emailField = await resolver.ResolveAsync(browser, profile.EmailField, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
-        if (!emailField.Found)
+        if (!emailField.Found || !BoardSites.IsOnSite(browser.CurrentUrl, signInUrl))
         {
             await browser.NavigateAsync(signInUrl, ct);
             if (await IsSignedInAsync(browser, ct)) return new(SignInStatus.AlreadySignedIn, $"Already signed in to {profile.BoardName}.");
@@ -110,20 +110,30 @@ public sealed class FingerprintBoardSignIn(FingerprintResolver resolver, BoardSi
             if (!emailField.Found)
             {
                 log.LogWarning("{Board}'s sign-in form wasn't found on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
-                return new(SignInStatus.Failed, $"{profile.BoardName}'s sign-in form didn't appear.");
+                return new(SignInStatus.Failed, $"{profile.BoardName}'s sign-in form didn't appear. Sign in in the {profile.BoardName} pane yourself.");
             }
         }
 
         log.LogInformation("Signing in to {Board} on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
-        await BrowserActions.TypeViaKeystrokesAsync(browser, emailField.CenterX, emailField.CenterY, email, ct);
+        var typing = new OwnSiteTyping(browser, signInUrl);
+        try { await BrowserActions.TypeViaKeystrokesAsync(typing, emailField.CenterX, emailField.CenterY, email, ct); }
+        catch (OffBoardException) { return OffBoard(browser); }
 
         var passwordField = await resolver.ResolveAsync(browser, profile.PasswordField, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
         if (!passwordField.Found)
         {
-            log.LogWarning("{Board}'s password field wasn't found on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
-            return new(SignInStatus.Failed, $"{profile.BoardName}'s password field didn't appear.");
+            // Two steps: Enter in the e-mail field sends it, and the next page asks for the password.
+            await browser.PressEnterAsync(ct);
+            passwordField = await resolver.ResolveAsync(browser, profile.PasswordField, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
+            if (await LooksLikeChallengeAsync(browser, ct)) return NeedsYou();
         }
-        await BrowserActions.TypeViaKeystrokesAsync(browser, passwordField.CenterX, passwordField.CenterY, password, ct);
+        if (!passwordField.Found)
+        {
+            log.LogWarning("{Board}'s password field wasn't found on {Page}", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
+            return new(SignInStatus.Failed, $"{profile.BoardName}'s password field didn't appear. Sign in in the {profile.BoardName} pane yourself.");
+        }
+        try { await BrowserActions.TypeViaKeystrokesAsync(typing, passwordField.CenterX, passwordField.CenterY, password, ct); }
+        catch (OffBoardException) { return OffBoard(browser); }
 
         var submit = await resolver.ResolveAsync(browser, profile.SubmitButton, highlight: false, refingerprint: true, profile.ResolveTimeoutMs, ct);
         if (!submit.Found)
@@ -171,6 +181,12 @@ public sealed class FingerprintBoardSignIn(FingerprintResolver resolver, BoardSi
 
     private Task<bool> LooksLikeChallengeAsync(IBrowserSurface browser, CancellationToken ct) =>
         (profile.ChallengeDetector ?? BoardChallengeHeuristics.LooksLikeChallengeAsync)(browser.CurrentUrl, browser, ct);
+
+    private SignInResult OffBoard(IBrowserSurface browser)
+    {
+        log.LogWarning("Nothing was typed: the {Board} sign-in field on {Page} isn't the board's own", profile.BoardName, LogSafe.Address(browser.CurrentUrl));
+        return OwnSiteTyping.Refused(profile.BoardName);
+    }
 
     private SignInResult NeedsYou()
     {

@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -163,11 +162,11 @@ public sealed partial class BoardSessionRecording : IDisposable
         if (Web(pageUrl) is not { } page || Web(board.HomeUrl) is not { } home) return null;
         if (captured.Kind == "navigate") return new RecorderEvent { Kind = "navigate", Url = AddressOf(page, home), Ts = captured.Ts };
 
-        if (!IsOnSite(page, home) || !IsJobPage(page) || captured.Fingerprint is not { } target) return null;
+        if (!BoardSites.IsOnSite(page, home) || !IsJobPage(page) || captured.Fingerprint is not { } target) return null;
         // A frame says its own address. One without an address (about:blank) is part of the page around it.
         var inFrameless = string.IsNullOrEmpty(captured.Url) || captured.Url.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
         var own = inFrameless ? page : Web(captured.Url!);
-        if (own is null || !IsOnSite(own, home) || IsSignIn(own)) return null;
+        if (own is null || !BoardSites.IsOnSite(own, home) || IsSignIn(own)) return null;
 
         var kept = new RecorderEvent { Kind = captured.Kind, TargetKind = captured.TargetKind, Ts = captured.Ts };
         switch (captured.TargetKind)
@@ -269,18 +268,8 @@ public sealed partial class BoardSessionRecording : IDisposable
     private static string AddressOf(Uri page, Uri home)
     {
         var site = $"{page.Scheme}://{page.Authority}/";   // Authority leaves out a user name and password
-        if (!IsOnSite(page, home)) return site;
+        if (!BoardSites.IsOnSite(page, home)) return site;
         return IsJobPage(page) ? site + page.AbsolutePath.TrimStart('/') : site + FirstPart(page);
-    }
-
-    /// <summary>On the board's own host or another of its domain (smartapply.indeed.com).</summary>
-    private static bool IsOnSite(Uri url, Uri home)
-    {
-        if (url.Scheme != home.Scheme || url.Port != home.Port) return false;
-        if (url.Host.Equals(home.Host, StringComparison.OrdinalIgnoreCase)) return true;
-        if (IPAddress.TryParse(home.Host, out _)) return false;
-        var parts = home.Host.Split('.');
-        return parts.Length >= 2 && url.Host.EndsWith($".{parts[^2]}.{parts[^1]}", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Searching, a posting, or an application: /jobs/…, /viewjob, /applystart, smartapply.indeed.com.</summary>

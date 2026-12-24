@@ -134,6 +134,17 @@ public class LinkedInSignInTests
     }
 
     [Test]
+    public async Task TwoStepForm_SendsTheEmail_ThenTypesThePassword()
+    {
+        var step1 = """{"url":"https://www.linkedin.com/login","emailStep":true,"error":""}""";
+        var step2 = """{"url":"https://www.linkedin.com/login","passwordStep":true,"error":""}""";
+        var browser = new ScriptedBrowser(step1, step2, Page(signedIn: true));
+        var result = await SignIn.EnsureSignedInAsync(browser, "https://www.linkedin.com/login", "renee@example.com", "s3cret", default);
+        Assert.That(result.Status, Is.EqualTo(SignInStatus.SignedIn));
+        Assert.That(browser.Typed, Is.EqualTo(new[] { "renee@example.com", "s3cret" }));
+    }
+
+    [Test]
     public async Task LoginForm_IsFilledWithTrustedTyping_AndSubmitted()
     {
         var browser = new ScriptedBrowser(Page(loginForm: true), Page(signedIn: true));
@@ -184,6 +195,8 @@ public class LinkedInSignInTests
 
         public Task<string> EvalAsync(string script, CancellationToken ct)
         {
+            if (script == OwnSiteTyping.FocusScript)
+                return Task.FromResult("""{"top":"https://www.linkedin.com/login","focus":"https://www.linkedin.com/login","tag":"INPUT"}""");
             if (script == LinkedInSignIn.ProbeScript)
                 return Task.FromResult(probes[Math.Min(next++, probes.Length - 1)]);
             return Task.FromResult("""{"ok":true,"found":true,"x":10,"y":10}""");

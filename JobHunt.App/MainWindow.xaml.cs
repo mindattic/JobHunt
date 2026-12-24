@@ -56,7 +56,7 @@ public partial class MainWindow : Window
             sessionRecording.Dispose();   // final write of the session recording to Downloads
             observation.Dispose();        // leave the instance registry
         };
-        boardViews = new WpfBoardViews(BoardHost, BoardPlaceholder, BoardAddressBar, paths, observation, sessionRecording, log);
+        boardViews = new WpfBoardViews(BoardHost, BoardPlaceholder, BoardAddressBar, paths, observation, sessionRecording, App.Services.GetRequiredService<JobBoardRegistry>(), log);
         session.Attach(boardViews, new WpfShellActions(this));
         session.Changed += OnSessionChangedAsync;
         session.Notice += (text, error) => ToastAsync(text, error);

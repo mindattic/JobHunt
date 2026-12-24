@@ -201,7 +201,12 @@ public sealed class JobHuntSession(
         await RaiseStatusAsync();
 
         IBrowserSurface? surface;
-        try { surface = await views.ShowAsync(userId, Board); }
+        var refusal = userId is null ? null : boards.Refusal(Board.HomeUrl);
+        try
+        {
+            // Refused: asking for no applicant's view ends the ones open, without opening any page.
+            surface = await views.ShowAsync(refusal is null ? userId : null, Board);
+        }
         catch (Exception ex)
         {
             log.LogError("The {Board} pane failed to start for user {User}: {Error}", Board.DisplayName, userId, LogSafe.Error(ex));
@@ -211,6 +216,7 @@ public sealed class JobHuntSession(
         }
         boardSurface = surface;
         await RaiseStatusAsync();
+        if (refusal is not null) await NotifyAsync(refusal, error: true);
         return surface is not null;
     }
 
@@ -280,6 +286,7 @@ public sealed class JobHuntSession(
         boardId ??= Board.Id;
         if (ActiveUserId is not { } userId) return;
         if (boardId != Board.Id || boardSurface is null) await ShowBoardForAsync(userId, boardId);
+        if (boards.Refusal(Board.SignInUrl) is { } refusal) { await NotifyAsync(refusal, error: true); return; }
         if (boardSurface is null || !views.Navigate(Board.SignInUrl))
             await NotifyAsync($"{Board.DisplayName} is still loading. Try again in a moment.", error: true);
     }
@@ -291,6 +298,7 @@ public sealed class JobHuntSession(
         boardId ??= Board.Id;
         if (ActiveUserId is not { } userId) return;
         if (boardId != Board.Id || boardSurface is null) await ShowBoardForAsync(userId, boardId);
+        if (boards.Refusal(Board.SignInUrl) is { } refusal) { await NotifyAsync(refusal, error: true); return; }
         await AutoSignInAsync(userId, force: true);
     }
 
@@ -299,6 +307,7 @@ public sealed class JobHuntSession(
     {
         if (!IsBoardUrl(url)) return;
         if (await BlockedByHuntAsync(HuntHoldsBoard)) return;
+        if (boards.Refusal(url) is { } refusal) { await NotifyAsync(refusal, error: true); return; }
         views.Navigate(url);
     }
 
@@ -337,6 +346,7 @@ public sealed class JobHuntSession(
     {
         if (Hunting) return;
         if (ActiveUserId is not { } userId) { await NotifyAsync("Add an applicant first.", error: true); return; }
+        if (boards.Refusal(Board.HomeUrl) is { } refusal) { await NotifyAsync(refusal, error: true); return; }
         if (boardSurface is null) { await NotifyAsync($"{Board.DisplayName} is still loading. Try again in a moment.", error: true); return; }
         Hunting = true;           // taken before sign-in: that can take seconds, and nothing may start meanwhile
         await RaiseStatusAsync();

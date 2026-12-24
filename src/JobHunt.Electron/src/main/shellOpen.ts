@@ -1,5 +1,6 @@
 import { isAbsolute } from "node:path";
 import { shell } from "electron";
+import { isRefused } from "./testRun";
 
 const WEB_PROTOCOLS: ReadonlySet<string> = new Set(["https:", "http:"]);
 
@@ -7,6 +8,7 @@ const WEB_PROTOCOLS: ReadonlySet<string> = new Set(["https:", "http:"]);
 export async function openExternal(url: string): Promise<void> {
   const target = URL.canParse(url) ? new URL(url) : undefined;
   if (!target || !WEB_PROTOCOLS.has(target.protocol)) throw new Error("JobHunt opens http and https addresses only.");
+  if (isRefused(target.href)) throw new Error(`This is a test run, so JobHunt won't open ${target.hostname}.`);
   await shell.openExternal(target.href);
 }
 

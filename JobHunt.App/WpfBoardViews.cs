@@ -21,7 +21,7 @@ namespace JobHunt.App;
 /// </summary>
 internal sealed class WpfBoardViews(
     Grid host, UIElement placeholder, AddressBar addressBar, JobHuntPaths paths,
-    LiveObservation observation, SessionRecording recording, ILogger log) : IBoardViews
+    LiveObservation observation, SessionRecording recording, JobBoardRegistry boards, ILogger log) : IBoardViews
 {
     /// <summary>Preferred CDP port of the board browser process; see MainWindow.PanelDebugPort.</summary>
     private const int BoardDebugPort = 9367;
@@ -104,6 +104,9 @@ internal sealed class WpfBoardViews(
             throw;
         }
 
+        // In a test run no real board site is opened, by a link or a redirect either.
+        view.CoreWebView2.NavigationStarting += (_, args) => args.Cancel |= boards.Refusal(args.Uri) is not null;
+        view.CoreWebView2.FrameNavigationStarting += (_, args) => args.Cancel |= boards.Refusal(args.Uri) is not null;
         // Popups would escape automation; keep every navigation in this pane.
         view.CoreWebView2.NewWindowRequested += (_, args) =>
         {
