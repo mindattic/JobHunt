@@ -469,7 +469,8 @@ public sealed record JobhuntBackupExportParams();
 
 public sealed record JobhuntBackupImportParams();
 
-public sealed record JobhuntMainReadyParams();
+public sealed record JobhuntMainReadyParams(
+    [property: JsonPropertyName("debugPort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? DebugPort = null);
 
 public sealed record MainReplyResult(
     [property: JsonPropertyName("url"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url = null,

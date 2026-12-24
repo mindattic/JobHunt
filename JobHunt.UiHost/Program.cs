@@ -31,6 +31,7 @@ builder.AddElectronHost(host =>
 builder.Services.AddJobHuntCore(paths);
 builder.Services.AddSingleton<MainRequestOptions>();
 builder.Services.AddSingleton<MainRequests>();
+builder.Services.AddSingleton<BoardSessionRecording>();
 builder.Services.AddSingleton<ElectronBoardViews>();
 builder.Services.AddSingleton<ElectronShellActions>();
 builder.Services.AddHostedService<SessionStatePublisher>();

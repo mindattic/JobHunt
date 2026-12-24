@@ -15,8 +15,13 @@ namespace JobHunt.UiHost;
 /// board open, so looking a page up by its address, or settling for another one, could act in the
 /// wrong person's account.
 /// </para>
+/// <para>
+/// Every view is recorded for the session (<see cref="BoardSessionRecording"/>), and the app is listed for Live
+/// Observation (<c>awn-observe status jobhunt</c>).
+/// </para>
 /// </summary>
-public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions options, ILogger<ElectronBoardViews> log)
+public sealed class ElectronBoardViews(
+    MainRequests main, MainRequestOptions options, BoardSessionRecording recording, ILogger<ElectronBoardViews> log)
     : IBoardViews, IDisposable
 {
     /// <summary>The current applicant's surfaces, by board id.</summary>
@@ -25,10 +30,26 @@ public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions opt
     private int? viewsUserId;
     private IJobBoard? viewBoard;
     private volatile bool showing;
+    private InstanceRegistry? registry;
 
     public string? CurrentUrl { get; private set; }
 
     public event Func<IBrowserSurface, Task>? PageLoaded;
+
+    /// <summary>Lists the app for Live Observation once main has said which DevTools port it has. Its window and the
+    /// boards are pages on that one port: awn-observe takes the app's own as <c>panel</c>, a web page as <c>board</c>.</summary>
+    public void Observe(int port)
+    {
+        try
+        {
+            registry ??= new InstanceRegistry("JobHunt");
+            registry.Register("panel", port);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(ex, "JobHunt isn't listed for Live Observation");
+        }
+    }
 
     public async Task<IBrowserSurface?> ShowAsync(int? userId, IJobBoard board)
     {
@@ -96,15 +117,19 @@ public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions opt
     {
         if (surface.IsAttached && surface.TargetId == targetId) return;
         using var deadline = new CancellationTokenSource(options.BoardTimeout);
+        CdpConnection? recorder = null;
         try
         {
-            surface.Attach(targetId, await CdpBrowserSurface.ConnectAsync(port, targetId, ct: deadline.Token));
+            recorder = await recording.AttachAsync(port, targetId, board, deadline.Token);
+            surface.Attach(targetId, await CdpBrowserSurface.ConnectAsync(port, targetId, installToolkit: false, ct: deadline.Token), recorder);
         }
         catch (Exception ex)
         {
+            recorder?.Dispose();
             throw new InvalidOperationException(
                 $"its view can't be driven over DevTools port 127.0.0.1:{port} ({ex.Message})", ex);
         }
+        registry?.Register("board", port);
         log.LogInformation("Attached to the {Board} view", board.DisplayName);
     }
 
@@ -147,10 +172,16 @@ public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions opt
     {
         foreach (var surface in surfaces.Values) surface.Dispose();
         surfaces.Clear();
+        registry?.Unregister("board");
     }
 
-    /// <summary>Disconnects from the views; they are main's to close.</summary>
-    public void Dispose() => DetachAll();
+    /// <summary>Disconnects from the views, which are main's to close, and leaves the registry. The recording writes its
+    /// last steps when the host disposes it, after this.</summary>
+    public void Dispose()
+    {
+        DetachAll();
+        registry?.Dispose();
+    }
 
     /// <summary>
     /// One board view as the session holds it. The session keeps a surface for as long as the board is
@@ -160,17 +191,20 @@ public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions opt
     private sealed class BoardSurface(string boardName) : IBrowserSurface, IDisposable
     {
         private volatile CdpBrowserSurface? page;
+        private CdpConnection? recorder;
 
         public string? TargetId { get; private set; }
 
         public bool IsAttached => page is { Completion.IsCompleted: false };
 
-        public void Attach(string targetId, CdpBrowserSurface attached)
+        public void Attach(string targetId, CdpBrowserSurface attached, CdpConnection recording)
         {
-            var old = page;
+            var (old, oldRecorder) = (page, recorder);
             TargetId = targetId;
             page = attached;
+            recorder = recording;
             old?.Dispose();
+            oldRecorder?.Dispose();
         }
 
         private CdpBrowserSurface Page => page ?? throw new InvalidOperationException($"The {boardName} view has closed.");
@@ -188,6 +222,8 @@ public sealed class ElectronBoardViews(MainRequests main, MainRequestOptions opt
         {
             page?.Dispose();
             page = null;
+            recorder?.Dispose();
+            recorder = null;
         }
     }
 }

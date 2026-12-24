@@ -42,6 +42,7 @@ public class SelectionStateTests
             .AddSingleton<IElectronEvents, NoEvents>()
             .AddSingleton<MainRequestOptions>()
             .AddSingleton<MainRequests>()
+            .AddSingleton<BoardSessionRecording>()
             .AddSingleton<ElectronBoardViews>()
             .AddSingleton<ElectronShellActions>()
             .AddSingleton<SessionStatePublisher>()

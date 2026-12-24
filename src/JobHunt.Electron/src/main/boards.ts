@@ -48,7 +48,14 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): void {
   const log = kit.logger.forCategory("boards");
   const ready = (): void => {
-    connection.call("jobhunt.main.ready", {}, { timeoutMs: READY_TIMEOUT_MS }).catch((error: unknown) => {
+    let params: ParamsOf<Contract, "jobhunt.main.ready"> = {};
+    try {
+      const port = debugPort();
+      if (port !== undefined) params = { debugPort: port };
+    } catch {
+      // A port that can't be used: board.open says so, and the person is told.
+    }
+    connection.call("jobhunt.main.ready", params, { timeoutMs: READY_TIMEOUT_MS }).catch((error: unknown) => {
       log("warn", `The UiHost couldn't show the boards: ${messageOf(error)}`);
     });
   };

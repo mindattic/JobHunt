@@ -133,7 +133,9 @@ export default defineContract({
     "jobhunt.backup.import": { params: t.object({}), result: done, description: "Restores a backup the person picks." },
 
     "jobhunt.main.ready": {
-      params: t.object({}),
+      params: t.object({
+        debugPort: t.optional(t.number().describe("The DevTools port on 127.0.0.1; absent in a tour, which has none.")),
+      }),
       result: done,
       description:
         "Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.",

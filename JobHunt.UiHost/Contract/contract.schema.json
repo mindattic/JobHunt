@@ -2853,7 +2853,12 @@
       "description": "Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.",
       "params": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "debugPort": {
+            "type": "number",
+            "description": "The DevTools port on 127.0.0.1; absent in a tour, which has none."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },

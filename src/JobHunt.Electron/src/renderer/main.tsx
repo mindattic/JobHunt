@@ -4,6 +4,7 @@ import { defineApp, mountApp, type AppDefinition } from "@mindattic/electron-she
 import contract from "../../contract";
 import { FilePicker } from "./FilePicker";
 import { HostNotices } from "./HostNotices";
+import { LiveObservation } from "./LiveObservation";
 import { MainPage } from "./pages/MainPage";
 import { backupSection } from "./pages/settings/BackupSection";
 import { deletedApplicants } from "./pages/settings/DeletedApplicants";
@@ -32,6 +33,7 @@ const answerers = (
     <FilePicker />
     <ShellDialogs />
     <HostNotices />
+    <LiveObservation />
   </>
 );
 

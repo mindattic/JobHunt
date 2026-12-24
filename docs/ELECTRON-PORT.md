@@ -26,8 +26,8 @@ out), `R:\Apps` shortcuts, Auto.GamePlay's TourGroup and MindAttic.Scheduler's j
 | MindAttic.Vault app-scoped keys | `MindAttic.Vault/MindAttic.Vault/Credentials/KeyImporter.cs:55` (`["jobhunt"] = "JobHunt"`), `JobHunt.Core/Llm/ByokKeys.cs:18` | app id `JobHunt` | **kept**: Core code, unchanged by the port |
 | MindAttic.Log | `JobHunt.App/AppLogging.cs:19`, `App.xaml.cs:30` | application `JobHunt.App` in `VaultPaths.LoggingDbPath` | **kept** as the application name for history; the UiHost logs under `JobHunt` per the standard, so MindAttic.Log.Reader shows two entries until WPF is deleted |
 | MindAttic.Media.Capture tray | `MindAttic.Media.Capture/src/MindAttic.Media.Capture.Tray/MindAtticApps.cs:58,75` | any exe under `R:\Apps` | **kept**: the Electron exe deploys to `R:\Apps\JobHunt\` too |
-| AutoWebNav Live Observation | `JobHunt.App/MainWindow.xaml.cs:71` (`new LiveObservation("JobHunt")`), `:102` (window title `JobHunt - PID: <n>`), `:127-137` (CDP ports 9366 panel, 9367 boards); `Auto.WebNav/AutoWebNav.WebView2/LiveObservation.cs:46-59`, `Auto.WebNav/tools/awn-observe.mjs` | an instance file in `%LocalAppData%\MindAttic\AutoWebNav\instances` naming the app, PID and CDP ports | **kept**: the Electron main registers the same instance file (app `JobHunt`, its own PID) with the board views' CDP port, so `awn-observe` attaches unchanged (Board automation story, JH-T147) |
-| AutoWebNav Spectator recording | `JobHunt.App/MainWindow.xaml.cs:76` (`new SessionRecording("JobHunt")`), `Auto.WebNav/AutoWebNav.WebView2/SessionRecording.cs:10,56` | `JobHunt-session-<timestamp>.autowebnav-recording.json` in Downloads | **kept**: the same recording from the board views over CDP (JH-T147) |
+| AutoWebNav Live Observation | `JobHunt.App/MainWindow.xaml.cs:71` (`new LiveObservation("JobHunt")`), `:102` (window title `JobHunt - PID: <n>`), `:127-137` (CDP ports 9366 panel, 9367 boards); `Auto.WebNav/AutoWebNav.WebView2/LiveObservation.cs:46-59`, `Auto.WebNav/tools/awn-observe.mjs` | an instance file in `%LocalAppData%\MindAttic\AutoWebNav\instances` naming the app, PID and CDP ports | **kept**: the UiHost registers app `JobHunt` with its own PID and the panes `panel` and `board`, both on the app's one DevTools port (`ElectronBoardViews.cs`), and the window keeps `window.__awnObserve` (`LiveObservation.tsx`). The window title stays `JobHunt` (JH-T149) |
+| AutoWebNav Spectator recording | `JobHunt.App/MainWindow.xaml.cs:76` (`new SessionRecording("JobHunt")`), `Auto.WebNav/AutoWebNav.WebView2/SessionRecording.cs:10,56` | `JobHunt-session-<timestamp>.autowebnav-recording.json` in Downloads | **kept**: `BoardSessionRecording.cs` in the UiHost writes it, same name, place and format, and keeps less ("The session recording" below; JH-T149) |
 | Repo tools | `tools/verify-ui.mjs:27,35,51`, `tools/verify-hunt.mjs:22-23,91`, `tools/inspect-board.mjs:6,21` | spawn `JobHunt.App.exe`, attach CDP on 9366/9367, find the page by `jobhunt.local`, click panel ids | **repointed** in this repo: spawn `JobHunt.Electron.exe --remote-debugging-port`, find the page by `app://jobhunt/` (Parity feature; Playwright e2e specs replace them) |
 | WebView2 user data | `JobHunt.Core/Data/JobHuntPaths.cs:30-31` (`WebView2\user-<id>`, `PanelWebView2`) | per-applicant board sign-ins | **kept** for the WPF app until it is deleted; Electron uses one session partition per applicant and board (`persist:jobhunt-<applicantId>-<board>`), so applicants sign in to each board once more |
 
@@ -96,6 +96,35 @@ whole run**: Chromium can only open it at startup, not per board or per hunt.
   target isn't there, the board fails to start and a toast says why. A view that closes itself is opened again by
   `board.open` and attached to by its new id.
 - **Cookies:** `board.hasCookie` answers whether the view holds the board's session cookie; the value stays in main.
+
+### Live Observation (JH-T149)
+
+`node tools/awn-observe.mjs status jobhunt` (Auto.WebNav) reports the hunt, the best fits and selection counts, and every
+message and hunt report since the window loaded. Main tells the UiHost the port with `jobhunt.main.ready`; a tour has none
+and isn't listed. Two limits are awn-observe's own: for the `board` pane it reads the live page, so it prints that page's
+whole address, title and buttons, sign-in pages included; and with both boards open it can't tell which one `board` is and
+says so.
+
+### The session recording (JH-T149)
+
+AutoWebNav's `SessionRecording` picks its page by address and needs the WebView2 package, so the UiHost has its own over
+the same recorder script, step builder and file format, attached by target id. It goes to Downloads, or to
+`JOBHUNT_RECORDINGS_DIR` when that is set. It binds to each page without `Runtime.enable`, which a site can detect.
+
+| | WPF | Electron |
+|---|---|---|
+| Cookies, page contents | never | never |
+| Password fields | masked | masked |
+| Sign-in and checkpoint pages, messages, profiles | recorded | only the address's first part (`/checkpoint`) |
+| Other sites (Google's sign-in, an employer's form) | recorded | only that the page went to that site |
+| Addresses of job pages | whole | without query and fragment |
+| Typed text on job pages | recorded | masked, except the two job search boxes: LinkedIn's title and location boxes, Indeed's `q` and `l` |
+| Choices (lists, radio buttons, checkboxes) | recorded | that one was made, not which |
+| Files picked | the file's name | that one was picked |
+| Buttons and links clicked, field labels | recorded | the page's words, without e-mail addresses, links, numbers of four digits or more, and document names |
+
+A hunt opens its searches by address, so their keywords aren't in the recording; the hunt log has them. A button or a
+label can still hold a name the page put there.
 
 ## Panel to host messages (become contract calls)
 

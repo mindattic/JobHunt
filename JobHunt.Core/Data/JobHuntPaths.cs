@@ -8,7 +8,8 @@ namespace JobHunt.Core.Data;
 /// <item><see cref="DocumentsRoot"/> — Documents\JobHunt\Applications: one folder per job holding
 /// its tailored résumé and cover letter, where the user can open and edit them in Word.</item>
 /// </list>
-/// JOBHUNT_DATA_DIR / JOBHUNT_DOCUMENTS_DIR override both, for tests and a portable install.
+/// JOBHUNT_DATA_DIR / JOBHUNT_DOCUMENTS_DIR override both, for tests and a portable install;
+/// JOBHUNT_RECORDINGS_DIR does the same for <see cref="RecordingsDirectory"/>.
 /// </summary>
 public sealed class JobHuntPaths
 {
@@ -25,6 +26,8 @@ public sealed class JobHuntPaths
     public string DataRoot { get; }
     public string DocumentsRoot { get; }
     public string DatabasePath => Path.Combine(DataRoot, "jobhunt.db");
+    /// <summary>Where the Electron app writes its session recording: Downloads, as the WPF window does.</summary>
+    public string RecordingsDirectory => Environment.GetEnvironmentVariable("JOBHUNT_RECORDINGS_DIR") ?? AutoWebNav.KnownFolders.Downloads;
     public string LogsDirectory => Path.Combine(DataRoot, "Logs");
     /// <summary>Each user gets their own browser profile, so a job-site session never crosses users.</summary>
     public string BrowserProfileDirectory(int userId) => Path.Combine(DataRoot, "WebView2", $"user-{userId}");

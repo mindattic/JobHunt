@@ -121,6 +121,7 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
     public async Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken)
     {
         main.MarkReady();
+        if (parameters.DebugPort is { } port) views.Observe((int)port);
         await views.ReattachAsync();
         await session.ShowBoardsAsync();
         return Ok;
