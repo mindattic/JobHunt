@@ -191,7 +191,7 @@ export function ApplicantPage() {
     focusFirstField();
   };
 
-  // The UiHost asks first (ShellDialogs).
+  // The UiHost asks first (shell.confirm, which main shows).
   const onDelete = () => {
     if (activeId !== null) void deleteUser.call({ id: activeId });
   };

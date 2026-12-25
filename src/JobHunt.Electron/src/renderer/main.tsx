@@ -2,14 +2,12 @@ import "@mindattic/electron-react/styles.css";
 import "@mindattic/electron-shell/styles.css";
 import { defineApp, mountApp, type AppDefinition } from "@mindattic/electron-shell";
 import contract from "../../contract";
-import { FilePicker } from "./FilePicker";
 import { HostNotices } from "./HostNotices";
 import { LiveObservation } from "./LiveObservation";
 import { MainPage } from "./pages/MainPage";
 import { backupSection } from "./pages/settings/BackupSection";
 import { deletedApplicants } from "./pages/settings/DeletedApplicants";
 import { jobHuntSettings } from "./pages/settings/JobHuntSettings";
-import { ShellDialogs } from "./ShellDialogs";
 
 const defined = defineApp({
   name: "JobHunt",
@@ -27,11 +25,9 @@ const app: AppDefinition = {
   },
 };
 
-/** What answers the UiHost's requests and shows its messages: in the frame, which stays mounted on every page (About too). */
+/** What shows the UiHost's messages: in the frame, which stays mounted on every page (About too). */
 const answerers = (
   <>
-    <FilePicker />
-    <ShellDialogs />
     <HostNotices />
     <LiveObservation />
   </>

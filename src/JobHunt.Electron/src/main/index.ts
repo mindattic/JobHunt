@@ -1,8 +1,11 @@
 import { createApp } from "@mindattic/electron-main";
 import { BOARD_BROWSER } from "../boardView";
-import { boardBrowser, hostBoards } from "./boards";
+import { boardBrowser, boardHost } from "./boards";
 import { chooseDebugPort } from "./debugPort";
 import { devToolsKeys } from "./devTools";
+import { shellRequests } from "./shellRequests";
+
+const boards = boardHost();
 
 const starting = createApp({
   name: "jobhunt",
@@ -17,12 +20,13 @@ const starting = createApp({
     devPath: "../../JobHunt.UiHost/bin/Debug/net10.0/JobHunt.UiHost.exe",
   },
   browsers: { [BOARD_BROWSER]: boardBrowser },
+  mainRequests: { ...boards.requests, ...shellRequests },
   // The UiHost drives the board views over it. Loopback only, but open for as long as the app runs (docs/ELECTRON-PORT.md).
   remoteDebuggingPort: await chooseDebugPort(),
 });
 
 void starting.then((kit) => {
   if (!kit) return;
-  const board = kit.backend ? hostBoards(kit, kit.backend) : undefined;
+  const board = kit.backend ? boards.host(kit, kit.backend) : undefined;
   devToolsKeys(kit, () => board?.());
 });

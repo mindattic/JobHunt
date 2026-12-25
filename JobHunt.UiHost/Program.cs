@@ -27,14 +27,14 @@ builder.AddElectronHost(host =>
     host.HostName = "JobHunt.UiHost";
     host.SingleInstance = true;
     host.LogComponent = "UiHost";
+    MainMethods.SetTimeouts(host.Main.Timeouts);
 });
 builder.Services.AddJobHuntCore(paths);
-builder.Services.AddSingleton<MainRequestOptions>();
-builder.Services.AddSingleton<MainRequests>();
 builder.Services.AddSingleton<BoardSessionRecording>();
 builder.Services.AddSingleton<ElectronBoardViews>();
 builder.Services.AddSingleton<ElectronShellActions>();
 builder.Services.AddHostedService<SessionStatePublisher>();
+builder.Services.AddHostedService<MainConnection>();
 builder.AddContract<IJobHuntMethods, JobHuntMethods>();
 
 var app = builder.Build();

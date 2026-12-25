@@ -10,7 +10,7 @@ export interface ProfileTransferProps {
   readonly confirmDiscard: () => Promise<boolean>;
 }
 
-/** Import and export of one applicant; the UiHost asks for the file through shell.pickFile (FilePicker). */
+/** Import and export of one applicant; the UiHost asks for the file through shell.pickFile (main). */
 export function ProfileTransfer({ canExport, hunting, confirmDiscard }: ProfileTransferProps) {
   const importProfile = host.useHostCall("jobhunt.profile.import", WAIT_FOR_PERSON);
   const exportProfile = host.useHostCall("jobhunt.profile.export", WAIT_FOR_PERSON);

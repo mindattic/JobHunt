@@ -333,6 +333,8 @@ public sealed record JobhuntBoardsNavigatedParams(
     [property: JsonPropertyName("url")] string Url,
     [property: JsonPropertyName("loaded")] bool Loaded);
 
+public sealed record JobhuntBoardsReplacedParams();
+
 [JsonConverter(typeof(JsonStringEnumConverter<WorkplaceType>))]
 public enum WorkplaceType
 {
@@ -468,26 +470,6 @@ public sealed record JobhuntSettingsOpenVaultParams();
 public sealed record JobhuntBackupExportParams();
 
 public sealed record JobhuntBackupImportParams();
-
-public sealed record JobhuntMainReadyParams(
-    [property: JsonPropertyName("debugPort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? DebugPort = null);
-
-public sealed record MainReplyResult(
-    [property: JsonPropertyName("url"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url = null,
-    [property: JsonPropertyName("path"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Path = null,
-    [property: JsonPropertyName("ok"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Ok = null,
-    [property: JsonPropertyName("targetId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TargetId = null,
-    [property: JsonPropertyName("debugPort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? DebugPort = null);
-
-/// <param name="Id">The id of the request answered.</param>
-public sealed record JobhuntMainReplyParams(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MainReplyResult? Result = null,
-    [property: JsonPropertyName("error"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null);
-
-/// <param name="Handled">False when nothing waited for this id.</param>
-public sealed record JobhuntMainReplyResult(
-    [property: JsonPropertyName("handled")] bool Handled);
 
 public sealed record UserSummary(
     [property: JsonPropertyName("id")] long Id,
@@ -655,105 +637,6 @@ public sealed record JobhuntToastEvent(
     [property: JsonPropertyName("text")] string Text,
     [property: JsonPropertyName("error")] bool Error);
 
-/// <param name="DeclutterScript">Script the view runs on each page to hide the board's clutter.</param>
-public sealed record BoardOpenRequest(
-    [property: JsonPropertyName("userId")] long UserId,
-    [property: JsonPropertyName("boardId")] string BoardId,
-    [property: JsonPropertyName("homeUrl")] string HomeUrl,
-    [property: JsonPropertyName("declutterScript")] string DeclutterScript);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record BoardOpenEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] BoardOpenRequest Params);
-
-public sealed record BoardCloseRequest();
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record BoardCloseEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] BoardCloseRequest Params);
-
-public sealed record BoardShowRequest(
-    [property: JsonPropertyName("url")] string Url);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record BoardShowEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] BoardShowRequest Params);
-
-public sealed record BoardUrlRequest();
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record BoardUrlEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] BoardUrlRequest Params);
-
-public sealed record BoardHasCookieRequest(
-    [property: JsonPropertyName("url")] string Url,
-    [property: JsonPropertyName("name")] string Name);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record BoardHasCookieEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] BoardHasCookieRequest Params);
-
-[JsonConverter(typeof(JsonStringEnumConverter<PickFileRequestMode>))]
-public enum PickFileRequestMode
-{
-    [JsonStringEnumMemberName("open")] Open,
-    [JsonStringEnumMemberName("save")] Save,
-}
-
-public sealed record FileFilter(
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("extensions")] IReadOnlyList<string> Extensions);
-
-public sealed record PickFileRequest(
-    [property: JsonPropertyName("mode")] PickFileRequestMode Mode,
-    [property: JsonPropertyName("title")] string Title,
-    [property: JsonPropertyName("filters")] IReadOnlyList<FileFilter> Filters,
-    [property: JsonPropertyName("fileName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FileName = null);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record ShellPickFileEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] PickFileRequest Params);
-
-public sealed record OpenExternalRequest(
-    [property: JsonPropertyName("url")] string Url);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record ShellOpenExternalEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] OpenExternalRequest Params);
-
-public sealed record OpenPathRequest(
-    [property: JsonPropertyName("path")] string Path);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record ShellOpenPathEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] OpenPathRequest Params);
-
-public sealed record ConfirmRequest(
-    [property: JsonPropertyName("title")] string Title,
-    [property: JsonPropertyName("message")] string Message);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record ShellConfirmEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] ConfirmRequest Params);
-
-public sealed record InformRequest(
-    [property: JsonPropertyName("title")] string Title,
-    [property: JsonPropertyName("message")] string Message);
-
-/// <param name="Id">Echoed back in jobhunt.main.reply.</param>
-public sealed record ShellInformEvent(
-    [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("params")] InformRequest Params);
-
 /// <summary>The wire name of each method.</summary>
 public static class JobHuntMethodNames
 {
@@ -770,6 +653,7 @@ public static class JobHuntMethodNames
     public const string BoardsSignIn = "jobhunt.boards.signIn";
     public const string BoardsOpenPosting = "jobhunt.boards.openPosting";
     public const string BoardsNavigated = "jobhunt.boards.navigated";
+    public const string BoardsReplaced = "jobhunt.boards.replaced";
     public const string SearchSave = "jobhunt.search.save";
     public const string SearchPreview = "jobhunt.search.preview";
     public const string SearchPreviewUrls = "jobhunt.search.previewUrls";
@@ -782,8 +666,6 @@ public static class JobHuntMethodNames
     public const string SettingsOpenVault = "jobhunt.settings.openVault";
     public const string BackupExport = "jobhunt.backup.export";
     public const string BackupImport = "jobhunt.backup.import";
-    public const string MainReady = "jobhunt.main.ready";
-    public const string MainReply = "jobhunt.main.reply";
 }
 
 /// <summary>Each state path.</summary>
@@ -804,14 +686,4 @@ public static class JobHuntStatePaths
 public static class JobHuntEventNames
 {
     public const string Toast = "jobhunt.toast";
-    public const string BoardOpen = "board.open";
-    public const string BoardClose = "board.close";
-    public const string BoardShow = "board.show";
-    public const string BoardUrl = "board.url";
-    public const string BoardHasCookie = "board.hasCookie";
-    public const string ShellPickFile = "shell.pickFile";
-    public const string ShellOpenExternal = "shell.openExternal";
-    public const string ShellOpenPath = "shell.openPath";
-    public const string ShellConfirm = "shell.confirm";
-    public const string ShellInform = "shell.inform";
 }

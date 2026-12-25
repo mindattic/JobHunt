@@ -24,17 +24,6 @@ const optionalBoardId = t.object({
 }).named("OptionalBoardIdParams");
 
 /**
- * A request to Electron. The Bridge protocol has no host-to-client call, so the UiHost publishes the event with a
- * fresh id and is answered through jobhunt.main.reply with that id (JH-T110; M.COMP-T716 replaces this). Main answers
- * board.*, shell.openExternal and shell.openPath; the renderer answers the ones that ask the person: shell.pickFile
- * (FilePicker), shell.confirm and shell.inform (ShellDialogs).
- */
-const mainRequest = <P extends ReturnType<typeof t.object>>(params: P) =>
-  t.object({ id: t.string().describe("Echoed back in jobhunt.main.reply."), params });
-
-const fileFilter = t.object({ name: t.string(), extensions: t.array(t.string()) }).named("FileFilter");
-
-/**
  * The one contract both sides are typed by: the renderer's host hooks and JobHunt.UiHost's methods. Each method
  * replaces a panel message or native button of the WPF app (docs/ELECTRON-PORT.md); a failed action is the call's
  * error, with the reason when the person can do something about it. What the session has to tell the person comes as
@@ -79,6 +68,11 @@ export default defineContract({
       }),
       result: done,
       description: "Main tells the UiHost that an applicant's board view moved to another page, or finished loading one.",
+    },
+    "jobhunt.boards.replaced": {
+      params: t.object({}),
+      result: done,
+      description: "Main tells the UiHost that a view which closed itself has a new page, to attach to.",
     },
 
     "jobhunt.search.save": {
@@ -132,37 +126,6 @@ export default defineContract({
     "jobhunt.backup.export": { params: t.object({}), result: done, description: "Writes a backup to a file the person picks." },
     "jobhunt.backup.import": { params: t.object({}), result: done, description: "Restores a backup the person picks." },
 
-    "jobhunt.main.ready": {
-      params: t.object({
-        debugPort: t.optional(t.number().describe("The DevTools port on 127.0.0.1; absent in a tour, which has none.")),
-      }),
-      result: done,
-      description:
-        "Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.",
-    },
-    "jobhunt.main.reply": {
-      params: t.object({
-        id: t.string().describe("The id of the request answered."),
-        result: t.optional(
-          t
-            .object({
-              url: t.optional(t.string().describe("board.open and board.url: the page the view is on; left out when none is shown.")),
-              path: t.optional(t.string().describe("shell.pickFile: the file picked; left out when cancelled.")),
-              ok: t.optional(
-                t.boolean().describe("shell.confirm: whether the person agreed. board.hasCookie: whether the view holds the cookie."),
-              ),
-              targetId: t.optional(t.string().describe("board.open: the view's DevTools target id, the only one to attach to.")),
-              debugPort: t.optional(
-                t.integer().describe("board.open: the DevTools port on 127.0.0.1; left out in a tour, which opens none."),
-              ),
-            })
-            .named("MainReplyResult"),
-        ),
-        error: t.optional(t.string().describe("Why it couldn't be done.")),
-      }),
-      result: t.object({ handled: t.boolean().describe("False when nothing waited for this id.") }),
-      description: "Electron's answer to one of the UiHost's requests (the events board.* and shell.*).",
-    },
   },
   state: {
     "jobhunt.users": usersSnapshot,
@@ -178,33 +141,5 @@ export default defineContract({
   events: {
     "jobhunt.toast": t.object({ text: t.string(), error: t.boolean() }),
 
-    "board.open": mainRequest(
-      t
-        .object({
-          userId: t.integer(),
-          boardId: t.string(),
-          homeUrl: t.string(),
-          declutterScript: t.string().describe("Script the view runs on each page to hide the board's clutter."),
-        })
-        .named("BoardOpenRequest"),
-    ),
-    "board.close": mainRequest(t.object({}).named("BoardCloseRequest")),
-    "board.show": mainRequest(t.object({ url: t.string() }).named("BoardShowRequest")),
-    "board.url": mainRequest(t.object({}).named("BoardUrlRequest")),
-    "board.hasCookie": mainRequest(t.object({ url: t.string(), name: t.string() }).named("BoardHasCookieRequest")),
-    "shell.pickFile": mainRequest(
-      t
-        .object({
-          mode: t.enum(["open", "save"]),
-          title: t.string(),
-          fileName: t.optional(t.string().describe("Save only: the name offered.")),
-          filters: t.array(fileFilter),
-        })
-        .named("PickFileRequest"),
-    ),
-    "shell.openExternal": mainRequest(t.object({ url: t.string() }).named("OpenExternalRequest")),
-    "shell.openPath": mainRequest(t.object({ path: t.string() }).named("OpenPathRequest")),
-    "shell.confirm": mainRequest(t.object({ title: t.string(), message: t.string() }).named("ConfirmRequest")),
-    "shell.inform": mainRequest(t.object({ title: t.string(), message: t.string() }).named("InformRequest")),
   },
 });

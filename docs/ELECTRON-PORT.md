@@ -84,7 +84,7 @@ command bar keeps the accessible names `Hunt now`, `Status`, `Apply to selected 
 
 No other windows: the only dialogs are `MessageBox`es (unhandled error, database failure, set-aside database in
 `App.xaml.cs`; the Apply placeholder at `MainWindow.xaml.cs:931-937`) and the file pickers behind import/export; they
-become kit dialogs and `shell.pickFile`.
+become the main requests `shell.confirm`, `shell.inform` and `shell.pickFile`, which main answers with native dialogs.
 
 `createApp({ window: { width: 1600, height: 1000, minWidth: 1000, minHeight: 600 } })`, title `JobHunt`.
 F11 (panel) and F10 (board) open dev tools in Debug only (`MainWindow.xaml.cs:111-118`).
@@ -118,7 +118,7 @@ whole run**: Chromium can only open it at startup, not per board or per hunt.
 ### Live Observation (JH-T149)
 
 `node tools/awn-observe.mjs status jobhunt` (Auto.WebNav) reports the hunt, the best fits and selection counts, and every
-message and hunt report since the window loaded. Main tells the UiHost the port with `jobhunt.main.ready`; a tour has none
+message and hunt report since the window loaded. The UiHost asks main for the port (`board.url`) each time main connects; a tour has none
 and isn't listed. Two limits are awn-observe's own: for the `board` pane it reads the live page, so it prints that page's
 whole address, title and buttons, sign-in pages included; and with both boards open it can't tell which one `board` is and
 says so.

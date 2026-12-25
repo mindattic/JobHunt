@@ -67,6 +67,10 @@ public interface IJobHuntMethods
     [HostMethod(JobHuntMethodNames.BoardsNavigated)]
     Task<Done> BoardsNavigatedAsync(JobhuntBoardsNavigatedParams parameters, CancellationToken cancellationToken);
 
+    /// <summary>Main tells the UiHost that a view which closed itself has a new page, to attach to.</summary>
+    [HostMethod(JobHuntMethodNames.BoardsReplaced)]
+    Task<Done> BoardsReplacedAsync(JobhuntBoardsReplacedParams parameters, CancellationToken cancellationToken);
+
     /// <summary>Saves the active applicant's job requirements.</summary>
     [HostMethod(JobHuntMethodNames.SearchSave)]
     Task<Done> SearchSaveAsync(JobhuntSearchSaveParams parameters, CancellationToken cancellationToken);
@@ -114,12 +118,4 @@ public interface IJobHuntMethods
     /// <summary>Restores a backup the person picks.</summary>
     [HostMethod(JobHuntMethodNames.BackupImport)]
     Task<Done> BackupImportAsync(JobhuntBackupImportParams parameters, CancellationToken cancellationToken);
-
-    /// <summary>Main can host board views now, or replaced one that closed; the UiHost shows the active applicant's and attaches to it again.</summary>
-    [HostMethod(JobHuntMethodNames.MainReady)]
-    Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken);
-
-    /// <summary>Electron's answer to one of the UiHost's requests (the events board.* and shell.*).</summary>
-    [HostMethod(JobHuntMethodNames.MainReply)]
-    Task<JobhuntMainReplyResult> MainReplyAsync(JobhuntMainReplyParams parameters, CancellationToken cancellationToken);
 }

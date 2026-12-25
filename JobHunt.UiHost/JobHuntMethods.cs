@@ -8,9 +8,9 @@ using JobHunt.Core.Diagnostics;
 namespace JobHunt.UiHost;
 
 /// <summary>The host methods of the JobHunt contract (src/JobHunt.Electron/contract.ts): one per
-/// <see cref="JobHuntSession"/> action, and main's side of <see cref="MainRequests"/>. A method that fails
+/// <see cref="JobHuntSession"/> action. A method that fails
 /// answers with the error, and with its reason when the person can do something about it.</summary>
-public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, ElectronBoardViews views, ILogger<JobHuntMethods> log) : IJobHuntMethods
+public sealed class JobHuntMethods(JobHuntSession session, ElectronBoardViews views, ILogger<JobHuntMethods> log) : IJobHuntMethods
 {
     /// <summary>The wire code of an action that failed for a reason the person is told.</summary>
     private const int ActionFailed = 2000;
@@ -117,19 +117,13 @@ public sealed class JobHuntMethods(JobHuntSession session, MainRequests main, El
     public Task<Done> BackupImportAsync(JobhuntBackupImportParams parameters, CancellationToken cancellationToken) =>
         DoAsync(() => session.ImportBackupAsync());
 
-    // Electron main's side of MainRequests
-    /// <summary>Main can host board views now, or replaced one that closed: show the active applicant's.</summary>
-    public async Task<Done> MainReadyAsync(JobhuntMainReadyParams parameters, CancellationToken cancellationToken)
+    /// <summary>Main replaced a view that closed itself: attach to its new page.</summary>
+    public async Task<Done> BoardsReplacedAsync(JobhuntBoardsReplacedParams parameters, CancellationToken cancellationToken)
     {
-        main.MarkReady();
-        if (parameters.DebugPort is { } port) views.Observe((int)port);
         await views.ReattachAsync();
         await session.ShowBoardsAsync();
         return Ok;
     }
-
-    public Task<JobhuntMainReplyResult> MainReplyAsync(JobhuntMainReplyParams parameters, CancellationToken cancellationToken) =>
-        Task.FromResult(new JobhuntMainReplyResult(main.Reply(parameters.Id, parameters.Result, parameters.Error)));
 
     /// <summary>Runs one of the session's actions. The host answers any other exception with only a correlation id, so
     /// one that says what the person can put right (a wrong file, a locked one) is passed on by its message, as the

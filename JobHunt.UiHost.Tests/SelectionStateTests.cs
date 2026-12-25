@@ -40,8 +40,7 @@ public class SelectionStateTests
             .AddJobHuntCore(new JobHuntPaths(Path.Combine(root, "data"), Path.Combine(root, "documents")))
             .AddSingleton<IElectronState>(state)
             .AddSingleton<IElectronEvents, NoEvents>()
-            .AddSingleton<MainRequestOptions>()
-            .AddSingleton<MainRequests>()
+            .AddSingleton<IElectronMain, NoMain>()
             .AddSingleton<BoardSessionRecording>()
             .AddSingleton<ElectronBoardViews>()
             .AddSingleton<ElectronShellActions>()
@@ -123,6 +122,17 @@ public class SelectionStateTests
 
         await session.SelectAsync(user + 1, [b]);
         await AssertTicksAsync(a);
+    }
+
+    /// <summary>No Electron app is connected.</summary>
+    private sealed class NoMain : IElectronMain
+    {
+        public bool IsConnected => false;
+        public event EventHandler? Connected { add { } remove { } }
+        public Task<TResult?> RequestAsync<TResult>(string method, object? parameters = null, TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) => Task.FromResult<TResult?>(default);
+        public Task RequestAsync(string method, object? parameters = null, TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class NoEvents : IElectronEvents

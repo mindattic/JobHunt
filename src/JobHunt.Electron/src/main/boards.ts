@@ -1,35 +1,29 @@
-import { BridgeClient, BridgeConnection, BridgeEvents } from "@mindattic/electron-bridge";
-import type { EventOf, ParamsOf } from "@mindattic/electron-bridge/contract";
+import { BridgeClient, BridgeConnection } from "@mindattic/electron-bridge";
+import type { ParamsOf } from "@mindattic/electron-bridge/contract";
 import { loopbackEndpoint } from "@mindattic/electron-bridge/main";
-import { withPageAddresses, type BackendSupervisor, type BrowserOptions, type MindAtticApp } from "@mindattic/electron-main";
+import {
+  withPageAddresses,
+  type BackendSupervisor,
+  type BrowserOptions,
+  type MainRequestHandler,
+  type MindAtticApp,
+} from "@mindattic/electron-main";
 import { app, type WebContents } from "electron";
 import type contract from "../../contract";
 import { BOARD_BROWSER, boardInstance } from "../boardView";
 import { debugPort } from "./debugPort";
-import { openExternal, openPath } from "./shellOpen";
+import type { BoardHasCookieRequest, BoardOpenRequest, BoardShowRequest, MainAnswer } from "./requests";
 import { isRefused, isTestRun } from "./testRun";
 
 type Contract = typeof contract;
-type BoardOpenRequest = EventOf<Contract, "board.open">["params"];
-type BoardHasCookieRequest = EventOf<Contract, "board.hasCookie">["params"];
-type Reply = NonNullable<ParamsOf<Contract, "jobhunt.main.reply">["result"]>;
-type MainRequest =
-  | "board.open"
-  | "board.close"
-  | "board.show"
-  | "board.url"
-  | "board.hasCookie"
-  | "shell.openExternal"
-  | "shell.openPath";
-
-/** The UiHost gives a board request 30 s, and board.open 3 minutes (MainRequestOptions); main answers before that. */
+/** The UiHost gives a board request 30 s, and board.open 3 minutes (MainMethods); main answers before that. */
 const CLOSE_TIMEOUT_MS = 10_000;
 /** The renderer places a view once it has loaded and drawn, which can take far longer than usual on a busy PC. */
 const PLACE_TIMEOUT_MS = 2 * 60 * 1000;
 const SLOW_PLACE_MS = 10_000;
 const HOME_TIMEOUT_MS = 15_000;
 /** Showing the boards can sign the applicant in, which waits for the board's pages. */
-const READY_TIMEOUT_MS = 5 * 60 * 1000;
+const REPLACED_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** One view per applicant and board, each with sign-ins of its own that outlive the app. */
 export const boardBrowser: BrowserOptions = {
@@ -43,108 +37,93 @@ export const boardBrowser: BrowserOptions = {
 // looking, so addresses are cut before the text is logged or sent to the UiHost.
 const messageOf = (error: unknown): string => withPageAddresses(error instanceof Error ? error.message : String(error));
 
+export interface BoardHost {
+  /** The board.* methods of createApp's mainRequests; each waits until host() has run. */
+  readonly requests: Readonly<Record<string, MainRequestHandler>>;
+  /** Starts hosting the views, once the app has its window. Returns what gives the page of the view being shown. */
+  readonly host: (kit: MindAtticApp, backend: BackendSupervisor) => () => WebContents | undefined;
+}
+
 /**
- * Answers the UiHost's board.* requests, and shell.openExternal and shell.openPath. The renderer's BoardArea places the
- * active applicant's view, which the kit then makes; main hides the board's clutter in it, opens the board's home page
- * and reports where it goes. Returns what gives the page of the view being shown.
+ * Answers the UiHost's board.* requests. The renderer's BoardArea places the active applicant's view, which the kit then
+ * makes; main hides the board's clutter in it, opens the board's home page and reports where it goes. The UiHost can ask
+ * as soon as it runs, before createApp has answered, so every request waits for the host.
  */
-export function hostBoards(kit: MindAtticApp, backend: BackendSupervisor): () => WebContents | undefined {
-  const log = kit.logger.forCategory("boards");
-  const ready = (): void => {
-    let params: ParamsOf<Contract, "jobhunt.main.ready"> = {};
-    try {
+export function boardHost(): BoardHost {
+  let start: (boards: BoardViews) => void;
+  const hosting = new Promise<BoardViews>((resolve) => {
+    start = resolve;
+  });
+  const requests: Record<string, MainRequestHandler> = {
+    "board.open": async (params) => {
+      const request = params as unknown as BoardOpenRequest;
+      const contents = await (await hosting).open(request);
       const port = debugPort();
-      if (port !== undefined) params = { debugPort: port };
-    } catch {
-      // A port that can't be used: board.open says so, and the person is told.
-    }
-    connection.call("jobhunt.main.ready", params, { timeoutMs: READY_TIMEOUT_MS }).catch((error: unknown) => {
-      log("warn", `The UiHost couldn't show the boards: ${messageOf(error)}`);
-    });
-  };
-  const boards = new BoardViews(
-    kit,
-    log,
-    (moved) => {
-      connection.call("jobhunt.boards.navigated", moved).catch((error: unknown) => {
-        log("warn", `The UiHost wasn't told of a page: ${messageOf(error)}`);
-      });
+      return {
+        url: contents.getURL() || request.homeUrl,
+        targetId: contents.getOrCreateDevToolsTargetId(),
+        ...(port === undefined ? {} : { debugPort: port }),
+      } satisfies MainAnswer;
     },
-    ready,
-  );
-
-  const client = new BridgeClient({
-    transport: async () => {
-      await backend.refresh();
-      return loopbackEndpoint(backend.target)();
+    "board.close": async () => {
+      await (await hosting).close();
+      return {};
     },
-    token: backend.token,
-    client: "electron-main",
-    role: "electron",
-  });
-  const connection = new BridgeConnection(client, { retryUnauthorizedOnce: true });
-  const events = new BridgeEvents(client);
-
-  const answer = <E extends MainRequest>(
-    name: E,
-    run: (params: EventOf<Contract, E>["params"]) => Promise<Reply> | Reply,
-  ) => {
-    events.on<EventOf<Contract, E>>(name, ({ id, params }) => {
-      const reply = async (): Promise<void> => {
-        let answered: ParamsOf<Contract, "jobhunt.main.reply">;
-        try {
-          answered = { id, result: await run(params) };
-        } catch (error) {
-          log("warn", `${name} failed: ${messageOf(error)}`);
-          answered = { id, error: messageOf(error) };
-        }
-        await connection.call("jobhunt.main.reply", answered);
-      };
-      reply().catch((error: unknown) => {
-        log("warn", `${name} wasn't answered: ${messageOf(error)}`);
-      });
-    });
+    "board.show": async (params) => {
+      (await hosting).show((params as unknown as BoardShowRequest).url);
+      return {};
+    },
+    "board.url": async () => {
+      const { url } = await hosting;
+      let port: number | undefined;
+      try {
+        port = debugPort();
+      } catch {
+        // A port that can't be used: board.open says so, and the person is told.
+      }
+      return { ...(url === undefined ? {} : { url }), ...(port === undefined ? {} : { debugPort: port }) } satisfies MainAnswer;
+    },
+    "board.hasCookie": async (params) => {
+      const ok = await (await hosting).hasCookie(params as unknown as BoardHasCookieRequest);
+      return { ok } satisfies MainAnswer;
+    },
   };
-  answer("board.open", async (request) => {
-    const contents = await boards.open(request);
-    const port = debugPort();
-    return {
-      url: contents.getURL() || request.homeUrl,
-      targetId: contents.getOrCreateDevToolsTargetId(),
-      ...(port === undefined ? {} : { debugPort: port }),
-    };
-  });
-  answer("board.close", async () => {
-    await boards.close();
-    return {};
-  });
-  answer("board.show", ({ url }) => {
-    boards.show(url);
-    return {};
-  });
-  answer("board.url", () => {
-    const url = boards.url;
-    return url === undefined ? {} : { url };
-  });
-  answer("board.hasCookie", async (request) => ({ ok: await boards.hasCookie(request) }));
-  answer("shell.openExternal", async ({ url }) => {
-    await openExternal(url);
-    return {};
-  });
-  answer("shell.openPath", async ({ path }) => {
-    await openPath(path);
-    return {};
-  });
 
-  // Every new connection may be a restarted UiHost, which knows of no view yet.
-  connection.status.subscribe(({ state }) => {
-    if (state === "open") ready();
-  });
-  app.on("will-quit", () => {
-    connection.stop();
-  });
-  void connection.start();
-  return () => boards.current();
+  const host = (kit: MindAtticApp, backend: BackendSupervisor): (() => WebContents | undefined) => {
+    const log = kit.logger.forCategory("boards");
+    const client = new BridgeClient({
+      transport: async () => {
+        await backend.refresh();
+        return loopbackEndpoint(backend.target)();
+      },
+      token: backend.token,
+      client: "electron-main",
+      role: "electron",
+    });
+    const connection = new BridgeConnection(client, { retryUnauthorizedOnce: true });
+    const boards = new BoardViews(
+      kit,
+      log,
+      (moved) => {
+        connection.call("jobhunt.boards.navigated", moved).catch((error: unknown) => {
+          log("warn", `The UiHost wasn't told of a page: ${messageOf(error)}`);
+        });
+      },
+      () => {
+        connection.call("jobhunt.boards.replaced", {}, { timeoutMs: REPLACED_TIMEOUT_MS }).catch((error: unknown) => {
+          log("warn", `The UiHost couldn't show the boards: ${messageOf(error)}`);
+        });
+      },
+    );
+    app.on("will-quit", () => {
+      connection.stop();
+    });
+    void connection.start();
+    start(boards);
+    return () => boards.current();
+  };
+
+  return { requests, host };
 }
 
 type Log = ReturnType<MindAtticApp["logger"]["forCategory"]>;

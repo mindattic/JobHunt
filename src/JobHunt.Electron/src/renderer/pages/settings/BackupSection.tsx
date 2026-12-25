@@ -4,8 +4,8 @@ import { host, WAIT_FOR_PERSON } from "../../host";
 import { useErrorToast } from "../applicant/useErrorToast";
 
 /**
- * Export and import of everything JobHunt holds. The UiHost asks for the file (FilePicker) and, once it has read a
- * backup, whether to replace everything (ShellDialogs).
+ * Export and import of everything JobHunt holds. The UiHost asks for the file (shell.pickFile) and, once it has read a
+ * backup, whether to replace everything (shell.confirm); main shows both.
  */
 function BackupFields() {
   const hunting = host.useHostState("jobhunt.status")?.hunting ?? false;

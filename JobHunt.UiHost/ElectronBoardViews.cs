@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using AutoWebNav;
-using JobHunt.Contract;
 using JobHunt.Core.Boards;
 using JobHunt.Core.Session;
 using JobHunt.Core.Diagnostics;
+using MindAttic.Components.Electron.Host;
 
 namespace JobHunt.UiHost;
 
@@ -22,9 +22,11 @@ namespace JobHunt.UiHost;
 /// </para>
 /// </summary>
 public sealed class ElectronBoardViews(
-    MainRequests main, MainRequestOptions options, BoardSessionRecording recording, ILogger<ElectronBoardViews> log)
+    IElectronMain main, BoardSessionRecording recording, ILogger<ElectronBoardViews> log)
     : IBoardViews, IDisposable
 {
+    private static readonly TimeSpan AttachTimeout = TimeSpan.FromSeconds(30);
+
     /// <summary>The current applicant's surfaces, by board id.</summary>
     private readonly ConcurrentDictionary<string, BoardSurface> surfaces = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -37,7 +39,7 @@ public sealed class ElectronBoardViews(
 
     public event Func<IBrowserSurface, Task>? PageLoaded;
 
-    /// <summary>Lists the app for Live Observation once main has said which DevTools port it has. Its window and the
+    /// <summary>Lists the app for Live Observation once main has connected and said which DevTools port it has. Its window and the
     /// boards are pages on that one port: awn-observe takes the app's own as <c>panel</c>, a web page as <c>board</c>.</summary>
     public void Observe(int port)
     {
@@ -54,7 +56,7 @@ public sealed class ElectronBoardViews(
 
     public async Task<IBrowserSurface?> ShowAsync(int? userId, IJobBoard board)
     {
-        if (!main.Ready) return null;
+        if (!main.IsConnected) return null;
         await gate.WaitAsync();
         try
         {
@@ -63,7 +65,7 @@ public sealed class ElectronBoardViews(
             if (userId != viewsUserId)
             {
                 DetachAll();
-                await main.RequestAsync(JobHuntEventNames.BoardClose, new BoardCloseRequest(), options.BoardTimeout);
+                await main.AskAsync(MainMethods.BoardClose);
                 viewsUserId = userId;
             }
             viewBoard = board;
@@ -95,9 +97,8 @@ public sealed class ElectronBoardViews(
     /// <summary>Shows the view and returns its surface, attached; null in a tour, which has no DevTools port.</summary>
     private async Task<IBrowserSurface?> OpenAsync(int userId, IJobBoard board)
     {
-        var opened = await main.RequestAsync(JobHuntEventNames.BoardOpen, new BoardOpenRequest(
-            userId, board.Id, board.HomeUrl, PageDeclutter.Script(board.HiddenClutter)),
-            options.BoardOpenTimeout);
+        var opened = await main.AskAsync(MainMethods.BoardOpen, new BoardOpenRequest(
+            userId, board.Id, board.HomeUrl, PageDeclutter.Script(board.HiddenClutter)));
         if (opened?.DebugPort is not { } port)
         {
             log.LogInformation("Electron opened no DevTools port, so {Board} is shown but not driven", board.DisplayName);
@@ -107,7 +108,7 @@ public sealed class ElectronBoardViews(
             if (string.IsNullOrEmpty(opened.TargetId))
                 throw new InvalidOperationException($"Electron didn't say which page is the {board.DisplayName} view.");
             if (!surfaces.TryGetValue(board.Id, out var surface)) surfaces[board.Id] = surface = new BoardSurface(board.DisplayName);
-            await AttachAsync(surface, (int)port, opened.TargetId, board);
+            await AttachAsync(surface, port, opened.TargetId, board);
         }
         CurrentUrl = opened?.Url ?? board.HomeUrl;
         showing = true;
@@ -117,7 +118,7 @@ public sealed class ElectronBoardViews(
     private async Task AttachAsync(BoardSurface surface, int port, string targetId, IJobBoard board)
     {
         if (surface.IsAttached && surface.TargetId == targetId) return;
-        using var deadline = new CancellationTokenSource(options.BoardTimeout);
+        using var deadline = new CancellationTokenSource(AttachTimeout);
         CdpConnection? recorder = null;
         try
         {
@@ -137,9 +138,22 @@ public sealed class ElectronBoardViews(
     public bool Navigate(string url)
     {
         if (!showing) return false;
-        main.Send(JobHuntEventNames.BoardShow, new BoardShowRequest(url));
+        _ = SendShowAsync(url);
         CurrentUrl = url;
         return true;
+    }
+
+    /// <summary>Sends <c>board.show</c>; the caller doesn't wait for main's answer.</summary>
+    private async Task SendShowAsync(string url)
+    {
+        try
+        {
+            await main.AskAsync(MainMethods.BoardShow, new BoardShowRequest(url));
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning("The board view didn't move: {Error}", LogSafe.Error(ex));
+        }
     }
 
     /// <summary>Main says a view moved to another page, or finished loading one; only the one being shown counts.</summary>
@@ -165,7 +179,7 @@ public sealed class ElectronBoardViews(
     public async Task<bool> HasCookieAsync(string url, string name)
     {
         if (!showing) return false;
-        var reply = await main.RequestAsync(JobHuntEventNames.BoardHasCookie, new BoardHasCookieRequest(url, name), options.BoardTimeout);
+        var reply = await main.AskAsync(MainMethods.BoardHasCookie, new BoardHasCookieRequest(url, name));
         return reply?.Ok == true;
     }
 
