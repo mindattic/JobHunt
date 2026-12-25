@@ -14,6 +14,8 @@ public sealed class MainConnection(
     public Task StartAsync(CancellationToken cancellationToken)
     {
         main.Connected += OnConnected;
+        // Main can have connected before this service started.
+        if (main.IsConnected) _ = ShowAsync();
         return Task.CompletedTask;
     }
 
